@@ -8,14 +8,14 @@ let renderer,asset,grid,size,center,wire=false,angle=0;
 try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio))}catch{$('warn').textContent='预览需要 WebGL 2，请使用支持硬件加速的浏览器。配方与模型仍可导出。'}
 const sun=new T.DirectionalLight(0xffebce,2.25),rim=new T.DirectionalLight(0xbde6ff,1.5);sun.position.set(-3,5,4);rim.position.set(3,3,-4);scene.add(sun,rim,new T.HemisphereLight(0xffffff,0xe2c6b0,1.6));
 const lines=new T.MeshBasicMaterial({wireframe:true,color:0xacead7});
-function draw(){if(!asset||!renderer)return;const old=[];if(wire)for(const o of asset.root.children){old.push(o.material);o.material=lines}renderer.render(scene,camera);if(wire)asset.root.children.forEach((o,i)=>o.material=old[i]);$('info').textContent=`${stats}　·　${renderer.info.render.calls} 次绘制`}
+function draw(){if(!asset||!renderer)return;const old=new Map();if(wire)asset.root.traverse(o=>{if(o.isMesh){old.set(o,o.material);o.material=lines}});try{renderer.render(scene,camera)}finally{for(const [o,m] of old)o.material=m}$('info').textContent=`${stats}　·　${renderer.info.render.calls} 次绘制`}
 let stats='',part='',activeId='';
 function inspect(){
  const children=asset.root.children,groups=new Map([['',children]]);
  for(const o of children){if(!groups.has(o.name))groups.set(o.name,[]);groups.get(o.name).push(o)}
  if(!groups.has(part))part='';
  const current=groups.get(part);let n=0;
- for(const o of children){o.visible=!part||o.name===part;if(o.visible)n+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3}
+ for(const o of children){o.visible=!part||o.name===part;if(o.visible)o.traverse(m=>{if(m.isMesh)n+=(m.geometry.index?.count??m.geometry.attributes.position.count)/3})}
  $('parts').textContent=(part?'单独预览 · '+part:'完整模型')+' / '+current.length+' 个网格，'+n.toLocaleString()+' 三角面。参数及导出作用于完整模型。';
  $('tree').replaceChildren();for(const [id,list] of groups){const b=document.createElement('button');b.textContent=id?'└ '+id:'全部部件';b.classList.toggle('on',id===part);const qty=document.createElement('small');qty.textContent=list.length;b.append(qty);b.onclick=()=>{part=id;inspect();draw()};$('tree').append(b)}
  options();
@@ -41,7 +41,7 @@ function report(err){$('status').textContent=err.name==='QuotaExceededError'?'�
 function openDoc(recipe,record=null,name='',imported=false){
  const data=forge.validate(recipe);
  if(dirty()&&!confirm('放弃当前未保存的修改？取消后可先保存。'))return;
- selected=part='';show(data);base=record;if(base)recent.set(base.id,Date.now());title=record?.name||name||forge.registry.get(data.generator).title;
+ selected=part='';show(data);base=record;if(base)recent.set(base.id,Date.now());title=record?.name||name||definition(data.generator).title;
  baseline=imported?'':JSON.stringify(asset.recipe);history.length=future.length=0;committed=null;remember();versions();browse();
 }
 function versions(){
@@ -50,6 +50,8 @@ function versions(){
  el.disabled=el.options.length===1;
 }
 $('versions').onchange=e=>{const v=base?.past.find(x=>String(x.version)===e.target.value);e.target.value='';if(v)try{apply(forge.validate(v.recipe));$('status').textContent='已载入 v'+v.version+'，可撤销，保存后生成新版'}catch(err){report(err)}};
+function definition(id){return id==='assembly'?{title:'组合模型',tag:'组合',fields:{}}:forge.registry.get(id)}
+$('category').add(new Option('组合','组合'));
 const thumbs=new Map(),recent=new Map();
 for(const tag of new Set([...forge.registry.values()].map(d=>d.tag)))$('category').add(new Option(tag,tag));
 $('query').oninput=$('category').onchange=$('order').onchange=browse;
@@ -77,6 +79,10 @@ function card(d,def){
  b.classList.toggle('on',d.id===base?.id);b.title=d.name+' · '+new Date(d.time).toLocaleString();
  b.onclick=()=>{try{const r=db.read(d.id);openDoc(r.recipe,r)}catch(err){report(err)}};row.append(b);
  function action(icon,hint,fn){const el=document.createElement('button');el.textContent=icon;el.title=hint;el.setAttribute('aria-label',hint+' '+d.name);el.onclick=()=>{try{fn()}catch(err){report(err)}};row.append(el);return el}
+ if(d.recipe.generator!=='assembly')action('+','添加到当前组合',()=>{
+  const r=asset.recipe,items=r.items??[r],next=forge.combine([...items,db.read(d.id).recipe],r.items?r.transforms:undefined);
+  if(r.items)apply(next);else{openDoc(next,null,'新组合',true)}
+ });
  action(d.favorite?'★':'☆',d.favorite?'取消收藏':'收藏',()=>{db.favorite(d.id);browse()}).classList.toggle('on',!!d.favorite);
  action('×','删除',()=>{if(!confirm('删除「'+d.name+'」及全部历史版本？此操作不可撤销。'))return;
   db.remove(d);if(base?.id===d.id){base=null;baseline='';label();versions()}browse()});
@@ -90,7 +96,7 @@ function browse(){
   if(order==='name')docs.sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
   if(order==='recent')docs.sort((a,b)=>(recent.get(b.id)||0)-(recent.get(a.id)||0));
   for(const d of docs){
-   const def=forge.registry.get(d.recipe.generator);
+   const def=definition(d.recipe.generator);
    if((tag&&tag!==def.tag)||(order==='star'&&!d.favorite))continue;
    if([d.name,d.recipe.generator,def.title,def.tag].join(' ').toLowerCase().includes(q))list.append(card(d,def));
   }
@@ -108,18 +114,18 @@ window.addEventListener('storage',browse);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();if(!tool.dragging)saveDoc(e.shiftKey)}});
 function remember(){label();let s=JSON.stringify(asset.recipe);if(s!==committed){if(committed)history.push(committed);if(history.length>80)history.shift();future.length=0;committed=s} $('undo').disabled=!history.length;$('redo').disabled=!future.length}
 function show(data,refresh=true){let next=forge.build(data);tool.detach();asset?.dispose();asset=next;scene.add(asset.root);label();
- let box=new T.Box3().setFromObject(asset.root,true);size=box.getSize(new T.Vector3());center=box.getCenter(new T.Vector3());let faces=0;asset.root.traverse(o=>{if(o.isMesh)faces+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3});
+ let box=new T.Box3().setFromObject(asset.root,true);size=box.getSize(new T.Vector3());center=box.getCenter(new T.Vector3());let faces=0,meshes=0;asset.root.traverse(o=>{if(o.isMesh){meshes++;faces+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3}});
  if(grid){scene.remove(grid);grid.dispose()}grid=new T.GridHelper(3*size.length(),30,0x81bcac,0x657278);grid.material.transparent=true;grid.material.opacity=.39;grid.visible=$('grid').classList.contains('on');scene.add(grid);
  if(activeId!==data.generator){selected='';part='';activeId=data.generator}
  $('size').textContent=size.toArray().map(x=>x.toFixed(3)).join(' × ')+' m';
- stats=`${asset.root.children.length} 网格 · ${faces.toLocaleString()} 三角面`;
+ stats=`${meshes} 网格 · ${faces.toLocaleString()} 三角面`;
  $('info').textContent=stats; $('status').textContent=renderer?'本地编辑 · 就绪':'无 WebGL 预览';inspect();
  if(refresh){editor(data);fit(0)}else draw();
 }
 function apply(data){show(data);remember()}
 function travel(a,b){if(!a.length)return;b.push(committed);committed=a.pop();show(JSON.parse(committed));remember()}
 $('undo').onclick=()=>travel(history,future);$('redo').onclick=()=>travel(future,history);$('reset').onclick=()=>apply(forge.recipe(asset.recipe.generator));
-function editor(data){const id=data.generator,def=forge.registry.get(id),fields=$('fields');fields.replaceChildren();$('name').textContent=def.title;
+function editor(data){const id=data.generator,def=definition(id),fields=$('fields');fields.replaceChildren();$('name').textContent=def.title;$('reset').disabled=id==='assembly';if(data.items)fields.textContent='选择成员后用 W / E / R 调整。点资产旁的 + 继续添加。';
  for(let el of $('items').children)el.classList.toggle('on',el.dataset.id===id);
  for(let [key,[label,val,min,max,step]] of Object.entries(def.fields)){
   const row=document.createElement('label'),isColor=typeof val==='string';row.innerHTML=`<div class="row">${label}<output></output></div><input type="${isColor?'color':'range'}">`;
@@ -175,7 +181,8 @@ canvas.addEventListener('pointercancel',()=>{press=null;tool.pointerUp(null)});
 canvas.addEventListener('pointerup',e=>{
  const start=press;press=null;if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>4)return;
  const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),camera);
- select(ray.intersectObjects(asset.root.children.filter(o=>o.visible),false)[0]?.object.userData.partId);
+ let hit=ray.intersectObjects(asset.root.children.filter(o=>o.visible),true)[0]?.object;
+ while(hit&&hit.parent!==asset.root)hit=hit.parent;select(hit?.userData.partId);
 });
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey||tool.dragging)return;
  if(e.key==='Escape')select('');else if(e.code==='KeyF')$('zoomPart').click();else modes[['KeyW','KeyE','KeyR'].indexOf(e.code)]?.click()});

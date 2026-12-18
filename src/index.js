@@ -17,7 +17,17 @@ export function createMoso(T){
   }
   return {format:'moso.asset',version:1,generator:id,revision:def.revision??1,unit:'m',up:'Y',front:'+Z',origin:'bottom-center',seed,params:values};
  }
- function validate(input){if(input?.format==='bagua.forge' && input.version===1)input={...input,format:'moso.asset'};const r=recipe(input.generator,input.params,input.seed);for(const k of Object.keys(r))if(k!=='params'&&input[k]!==r[k])throw Error('不支持的资产字段：'+k);if(!input.params||Object.keys(input.params).length!==Object.keys(r.params).length)throw Error('配方不完整');
+ function combine(items,transforms){
+  if(!Array.isArray(items)||items.length<2||items.length>16)throw Error('组合需要 2–16 个成员');
+  const data={format:'moso.assembly',version:1,generator:'assembly',unit:'m',up:'Y',front:'+Z',items:items.map(item=>{
+   if(item?.generator==='assembly')throw Error('暂不支持嵌套组合');return validate(item);
+  })};
+  if(transforms!==undefined)data.transforms=validate({...data.items[0],transforms}).transforms;
+  return data;
+ }
+ function validate(input){if(input?.generator==='assembly'){
+  const d=combine(input.items,input.transforms);for(const k of ['format','version','unit','up','front'])if(input[k]!==d[k])throw Error('组合字段无效');return d;
+ }if(input?.format==='bagua.forge' && input.version===1)input={...input,format:'moso.asset'};const r=recipe(input.generator,input.params,input.seed);for(const k of Object.keys(r))if(k!=='params'&&input[k]!==r[k])throw Error('不支持的资产字段：'+k);if(!input.params||Object.keys(input.params).length!==Object.keys(r.params).length)throw Error('配方不完整');
   if(input.transforms!==undefined){
    const t=input.transforms;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('部件变换格式错误');
    r.transforms={};for(const [id,v] of Object.entries(t)){
@@ -32,8 +42,16 @@ export function createMoso(T){
    return share([color,flat,grain].join('/'),()=>new T.MeshStandardMaterial({color,flatShading:flat,roughness:.8,map,side:T.DoubleSide}));
   }
   function mesh(name,g,m,x=0,y=0,z=0){owned.add(g);let o=new T.Mesh(g,m);o.name=name;o.position.set(x,y,z);root.add(o);return o}
-  let released=false;function dispose(){if(released)return;released=true;root.removeFromParent();for(const g of owned)g.dispose();for(const key of held){let e=pool.get(key);if(!--e.n){e.obj.dispose();pool.delete(key)}}}
-  try{registry.get(data.generator).build({T,geom,material,mesh,rng:createRNG(data.seed),p:data.params});
+  const members=[];
+  let released=false;function dispose(){if(released)return;released=true;root.removeFromParent();for(const a of members)a.dispose();for(const g of owned)g.dispose();for(const key of held){let e=pool.get(key);if(!--e.n){e.obj.dispose();pool.delete(key)}}}
+  try{if(data.generator==='assembly'){
+    let x=0;
+    for(const item of data.items){
+     const a=build(item);members.push(a);const bounds=new T.Box3().setFromObject(a.root,true);
+     a.root.position.x=x-bounds.min.x;x+=bounds.max.x-bounds.min.x+.15;
+     a.root.name=registry.get(item.generator).title+' '+members.length;a.root.userData.partId='member:'+members.length;root.add(a.root);
+    }
+   }else registry.get(data.generator).build({T,geom,material,mesh,rng:createRNG(data.seed),p:data.params});
    const box=new T.Box3().setFromObject(root,true),c=box.getCenter(new T.Vector3());if(box.isEmpty())throw Error('空资产');
    for(let child of root.children)child.position.sub(new T.Vector3(c.x,box.min.y,c.z));root.updateMatrixWorld(true);
    const counters=new Map(),base=new Map();
@@ -52,5 +70,5 @@ export function createMoso(T){
    return {root,recipe:data,dispose,capture};
   }catch(e){dispose();throw e}
  }
- return {register,registry,geom,recipe,validate,build,resources:()=>pool.size};
+ return {register,registry,geom,recipe,combine,validate,build,resources:()=>pool.size};
 }

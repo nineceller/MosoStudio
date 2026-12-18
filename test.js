@@ -22,6 +22,13 @@ import {createForge} from './src/index.js';
  store.setItem('moso:assets:1:bad','{');assert.equal(db.list().skipped,1);
  store.setItem=()=>{throw Error('quota')};assert.throws(()=>db.save(b,'B',{...r,seed:5}),/quota/);assert.deepEqual(db.read(b.id),b);
  console.log('Offline documents and revisions OK');
+ for(const T of [current,legacy]){
+  const m=createForge(T),pair=m.combine([r,m.recipe('rock')]);const a=m.build(pair),member=a.root.children[1];
+  member.position.z+=2;member.rotateY(.5);a.capture(member);member.updateMatrix();
+  const reload=m.build(JSON.parse(JSON.stringify(a.recipe)));assert(reload.root.children[1].matrix.elements.every((x,i)=>Math.abs(x-member.matrix.elements[i])<1e-12));
+  assert.throws(()=>m.combine([pair,r]));assert.throws(()=>m.combine(Array(17).fill(r)));
+  a.dispose();reload.dispose();assert.equal(m.resources(),0);console.log(T.REVISION,'assembly OK');
+ }
 }
 for(const T of [legacy,current]){
  const f=createForge(T);
