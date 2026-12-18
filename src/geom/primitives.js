@@ -14,92 +14,160 @@
  */
 
 export function createPrimitives(THREE) {
-  const { BoxGeometry, CylinderGeometry, CatmullRomCurve3, TubeGeometry, BufferAttribute, Mesh, Vector3, Matrix4, Quaternion, Euler } = THREE;
+  const {
+    BoxGeometry,
+    CylinderGeometry,
+    CatmullRomCurve3,
+    TubeGeometry,
+    BufferAttribute,
+    Mesh,
+    Vector3,
+    Matrix4,
+    Quaternion,
+    Euler,
+  } = THREE;
   const scratch = new Vector3();
-  const tM = new Matrix4(), tQ = new Quaternion(), tE = new Euler(), tP = new Vector3(), tS = new Vector3();
+  const tM = new Matrix4(),
+    tQ = new Quaternion(),
+    tE = new Euler(),
+    tP = new Vector3(),
+    tS = new Vector3();
 
-  function boxGeometry(w, h, d, anchor = "center") {
-    const g = new BoxGeometry(w, h, d), uv = g.attributes.uv, pos = g.attributes.position, nor = g.attributes.normal;
+  function boxGeometry(w, h, d, anchor = 'center') {
+    const g = new BoxGeometry(w, h, d),
+      uv = g.attributes.uv,
+      pos = g.attributes.position,
+      nor = g.attributes.normal;
     for (let i = 0; i < uv.count; i++) {
-      const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i));
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      if (nx > 0.5) uv.setXY(i, z, y); else if (ny > 0.5) uv.setXY(i, x, z); else uv.setXY(i, x, y);
+      const nx = Math.abs(nor.getX(i)),
+        ny = Math.abs(nor.getY(i));
+      const x = pos.getX(i),
+        y = pos.getY(i),
+        z = pos.getZ(i);
+      if (nx > 0.5) uv.setXY(i, z, y);
+      else if (ny > 0.5) uv.setXY(i, x, z);
+      else uv.setXY(i, x, y);
     }
-    if (anchor === "bottom") g.translate(0, h / 2, 0);
+    if (anchor === 'bottom') g.translate(0, h / 2, 0);
     return g;
   }
 
-  function roundedBoxGeometry(w, h, d, radius = 0.02, anchor = "center") {
+  function roundedBoxGeometry(w, h, d, radius = 0.02, anchor = 'center') {
     radius = Math.min(radius, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4);
-    const g = new BoxGeometry(w, h, d, 3, 3, 3), pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
-    const hw = w / 2, hh = h / 2, hd = d / 2;
+    const g = new BoxGeometry(w, h, d, 3, 3, 3),
+      pos = g.attributes.position,
+      nor = g.attributes.normal,
+      uv = g.attributes.uv;
+    const hw = w / 2,
+      hh = h / 2,
+      hd = d / 2;
     // 把中间分段的顶点推到 (half - radius)，外层顶点留在 half
-    const snap = (v, half) => { const a = Math.abs(v), s = Math.sign(v); return a > half - 1e-5 ? s * half : s * (half - radius); };
+    const snap = (v, half) => {
+      const a = Math.abs(v),
+        s = Math.sign(v);
+      return a > half - 1e-5 ? s * half : s * (half - radius);
+    };
     for (let i = 0; i < pos.count; i++) {
-      let x = snap(pos.getX(i), hw), y = snap(pos.getY(i), hh), z = snap(pos.getZ(i), hd);
+      let x = snap(pos.getX(i), hw),
+        y = snap(pos.getY(i), hh),
+        z = snap(pos.getZ(i), hd);
       const cx = Math.max(-(hw - radius), Math.min(hw - radius, x));
       const cy = Math.max(-(hh - radius), Math.min(hh - radius, y));
       const cz = Math.max(-(hd - radius), Math.min(hd - radius, z));
       scratch.set(x - cx, y - cy, z - cz);
       if (scratch.lengthSq() > 1e-10) {
         scratch.normalize();
-        const n0x = nor.getX(i), n0y = nor.getY(i), n0z = nor.getZ(i);
-        const onEdges = (Math.abs(x) > hw - 1e-5 ? 1 : 0) + (Math.abs(y) > hh - 1e-5 ? 1 : 0) + (Math.abs(z) > hd - 1e-5 ? 1 : 0);
-        if (onEdges >= 2) { x = cx + scratch.x * radius; y = cy + scratch.y * radius; z = cz + scratch.z * radius; nor.setXYZ(i, scratch.x, scratch.y, scratch.z); }
-        else nor.setXYZ(i, n0x, n0y, n0z);
+        const n0x = nor.getX(i),
+          n0y = nor.getY(i),
+          n0z = nor.getZ(i);
+        const onEdges =
+          (Math.abs(x) > hw - 1e-5 ? 1 : 0) +
+          (Math.abs(y) > hh - 1e-5 ? 1 : 0) +
+          (Math.abs(z) > hd - 1e-5 ? 1 : 0);
+        if (onEdges >= 2) {
+          x = cx + scratch.x * radius;
+          y = cy + scratch.y * radius;
+          z = cz + scratch.z * radius;
+          nor.setXYZ(i, scratch.x, scratch.y, scratch.z);
+        } else nor.setXYZ(i, n0x, n0y, n0z);
       }
       pos.setXYZ(i, x, y, z);
-      const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
-      if (ax >= ay && ax >= az) uv.setXY(i, z, y); else if (ay >= ax && ay >= az) uv.setXY(i, x, z); else uv.setXY(i, x, y);
+      const ax = Math.abs(nor.getX(i)),
+        ay = Math.abs(nor.getY(i)),
+        az = Math.abs(nor.getZ(i));
+      if (ax >= ay && ax >= az) uv.setXY(i, z, y);
+      else if (ay >= ax && ay >= az) uv.setXY(i, x, z);
+      else uv.setXY(i, x, y);
     }
-    if (anchor === "bottom") g.translate(0, h / 2, 0);
+    if (anchor === 'bottom') g.translate(0, h / 2, 0);
     return g;
   }
 
-  function cylinderGeometry(rTop, rBot, height, segments = 16, open = false, anchor = "center") {
-    const g = new CylinderGeometry(rTop, rBot, height, segments, 1, open), uv = g.attributes.uv, pos = g.attributes.position, nor = g.attributes.normal;
+  function cylinderGeometry(rTop, rBot, height, segments = 16, open = false, anchor = 'center') {
+    const g = new CylinderGeometry(rTop, rBot, height, segments, 1, open),
+      uv = g.attributes.uv,
+      pos = g.attributes.position,
+      nor = g.attributes.normal;
     const circ = Math.PI * (rTop + rBot);
     for (let i = 0; i < uv.count; i++) {
       if (Math.abs(nor.getY(i)) > 0.9) uv.setXY(i, pos.getX(i), pos.getZ(i));
       else uv.setXY(i, uv.getX(i) * circ, pos.getY(i));
     }
-    if (anchor === "bottom") g.translate(0, height / 2, 0);
+    if (anchor === 'bottom') g.translate(0, height / 2, 0);
     return g;
   }
 
   function tubeGeometry(points, radius = 0.03, radialSegments = 8, closed = false, tension = 0) {
     const pts = points.map((p) => (p.isVector3 ? p : new Vector3(p[0], p[1], p[2])));
-    const curve = new CatmullRomCurve3(pts, closed, "catmullrom", tension);
+    const curve = new CatmullRomCurve3(pts, closed, 'catmullrom', tension);
     const len = curve.getLength();
     const segs = Math.max(2, Math.ceil(len / Math.max(0.08, radius * 3)));
-    const g = new TubeGeometry(curve, Math.min(segs, 400), radius, radialSegments, closed), uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len, uv.getY(i) * Math.PI * 2 * radius);
+    const g = new TubeGeometry(curve, Math.min(segs, 400), radius, radialSegments, closed),
+      uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * len, uv.getY(i) * Math.PI * 2 * radius);
     return g;
   }
 
   function applyTransform(geo, { p = [0, 0, 0], r = [0, 0, 0], s = 1 } = {}) {
-    tE.set(r[0], r[1], r[2]); tQ.setFromEuler(tE); tP.set(p[0], p[1], p[2]);
-    if (typeof s === "number") tS.set(s, s, s); else tS.set(s[0], s[1], s[2]);
+    tE.set(r[0], r[1], r[2]);
+    tQ.setFromEuler(tE);
+    tP.set(p[0], p[1], p[2]);
+    if (typeof s === 'number') tS.set(s, s, s);
+    else tS.set(s[0], s[1], s[2]);
     tM.compose(tP, tQ, tS);
     geo.applyMatrix4(tM);
     return geo;
   }
 
   function setVertexColors(geo, color) {
-    const pos = geo.attributes.position, n = pos.count, arr = new Float32Array(n * 3);
+    const pos = geo.attributes.position,
+      n = pos.count,
+      arr = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const c = typeof color === "function" ? color(pos.getX(i), pos.getY(i), pos.getZ(i)) : color;
-      arr[i * 3] = c[0]; arr[i * 3 + 1] = c[1]; arr[i * 3 + 2] = c[2];
+      const c = typeof color === 'function' ? color(pos.getX(i), pos.getY(i), pos.getZ(i)) : color;
+      arr[i * 3] = c[0];
+      arr[i * 3 + 1] = c[1];
+      arr[i * 3 + 2] = c[2];
     }
-    geo.setAttribute("color", new BufferAttribute(arr, 3));
+    geo.setAttribute('color', new BufferAttribute(arr, 3));
     return geo;
   }
 
   function makeMesh(geo, mat, { cast = true, recv = true } = {}) {
     const m = new Mesh(geo, mat);
-    m.castShadow = cast; m.receiveShadow = recv;
+    m.castShadow = cast;
+    m.receiveShadow = recv;
     return m;
   }
 
-  return { boxGeometry, roundedBoxGeometry, cylinderGeometry, tubeGeometry, applyTransform, setVertexColors, makeMesh };
+  return {
+    boxGeometry,
+    roundedBoxGeometry,
+    cylinderGeometry,
+    tubeGeometry,
+    applyTransform,
+    setVertexColors,
+    makeMesh,
+  };
 }

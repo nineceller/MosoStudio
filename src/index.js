@@ -1,1 +1,1 @@
-export {createMoso, createForge} from './core.ts';
+export { createMoso, createForge } from './core.ts';

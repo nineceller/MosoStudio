@@ -1,0 +1,7 @@
+node_modules/
+AGENTS.md
+dist/
+index.html
+examples/
+package-lock.json
+.workbuddy/

@@ -15,7 +15,10 @@
 /** FNV-1a 32 位，用于名称派生 */
 function hashName(seed: number, name: string) {
   let h = (2166136261 ^ (seed >>> 0)) >>> 0;
-  for (let i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
   return h >>> 0;
 }
 
@@ -46,7 +49,10 @@ export function createRNG(seed = 1337): RNG {
   next.int = (min, max) => Math.floor(min + (max - min + 1) * next());
   next.pick = (arr) => arr[Math.floor(next() * arr.length)];
   next.sign = () => (next() < 0.5 ? -1 : 1);
-  next.fork = (name) => (name === undefined ? createRNG(Math.floor(next() * 4294967296)) : createRNG(hashName(seed0, String(name))));
+  next.fork = (name) =>
+    name === undefined
+      ? createRNG(Math.floor(next() * 4294967296))
+      : createRNG(hashName(seed0, String(name)));
 
   return next;
 }

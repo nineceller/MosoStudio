@@ -7,8 +7,8 @@
  *   applyTransform=Dc  setVertexColors=Lc  makeMesh=Qi  mergeCompat=Ii  mergeGeometries=sa  mergeAttributes=Ly  mergeMeshes=By
  */
 
-import { createPrimitives } from "./primitives.js";
-import { createMerge } from "./merge.js";
+import { createPrimitives } from './primitives.js';
+import { createMerge } from './merge.js';
 
 export { createPrimitives, createMerge };
 
