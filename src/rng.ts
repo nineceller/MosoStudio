@@ -1,5 +1,5 @@
 /**
- * rng.js - Seedable PRNG (xorshift32 variant)
+ * rng.ts - Seedable PRNG (xorshift32 variant)
  * Extracted from Saltline prototype (il function)
  *
  * CRITICAL: All random numbers MUST come from this RNG, never Math.random()
@@ -13,17 +13,27 @@
  */
 
 /** FNV-1a 32 位，用于名称派生 */
-function hashName(seed, name) {
+function hashName(seed: number, name: string) {
   let h = (2166136261 ^ (seed >>> 0)) >>> 0;
   for (let i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return h >>> 0;
 }
 
-export function createRNG(seed = 1337) {
+export interface RNG {
+  (): number;
+  seed: number;
+  range(min: number, max: number): number;
+  int(min: number, max: number): number;
+  pick<T>(arr: readonly T[]): T | undefined;
+  sign(): -1 | 1;
+  fork(name?: string | number): RNG;
+}
+
+export function createRNG(seed = 1337): RNG {
   const seed0 = seed >>> 0;
   let state = seed0;
 
-  const next = () => {
+  const next: RNG = () => {
     state |= 0;
     state = (state + 1831565813) | 0;
     let n = Math.imul(state ^ (state >>> 15), 1 | state);

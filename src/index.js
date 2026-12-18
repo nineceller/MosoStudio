@@ -1,6 +1,6 @@
 // Geometry and RNG adapted from jimao-engine 06d3204, src/core/rng.js and src/geom.
 import {createGeom} from './geom/index.js';
-import {createRNG} from './rng.js';
+import {createRNG} from './rng.ts';
 import {models} from './models.js';
 export {createMoso as createForge};
 export function createMoso(T){
