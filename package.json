@@ -1,0 +1,1 @@
+{"name":"moso-studio","version":"0.1.0","type":"module","private":true,"exports":"./src/index.js","scripts":{"build":"node build.js","test":"node test.js"},"dependencies":{"three":"0.180.0"},"devDependencies":{"esbuild":"0.25.12","three-r170":"npm:three@0.170.0"}}

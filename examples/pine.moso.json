@@ -1,0 +1,19 @@
+{
+  "format": "moso.asset",
+  "version": 1,
+  "generator": "pine",
+  "revision": 1,
+  "unit": "m",
+  "up": "Y",
+  "front": "+Z",
+  "origin": "bottom-center",
+  "seed": 702,
+  "params": {
+    "height": 6,
+    "width": 3.6,
+    "layers": 6,
+    "density": 8,
+    "leaf": "#39846a",
+    "wood": "#854931"
+  }
+}

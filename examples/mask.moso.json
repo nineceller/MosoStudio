@@ -1,0 +1,18 @@
+{
+  "format": "moso.asset",
+  "version": 1,
+  "generator": "mask",
+  "revision": 1,
+  "unit": "m",
+  "up": "Y",
+  "front": "+Z",
+  "origin": "bottom-center",
+  "seed": 702,
+  "params": {
+    "bend": 0.88,
+    "eye": 0.085,
+    "depth": 0.036,
+    "wood": "#af4935",
+    "trim": "#e1ae59"
+  }
+}

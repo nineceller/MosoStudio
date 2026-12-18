@@ -1,0 +1,19 @@
+{
+  "format": "moso.asset",
+  "version": 1,
+  "generator": "feather",
+  "revision": 1,
+  "unit": "m",
+  "up": "Y",
+  "front": "+Z",
+  "origin": "bottom-center",
+  "seed": 702,
+  "params": {
+    "length": 0.86,
+    "width": 0.24,
+    "curve": 0.19,
+    "twist": 22,
+    "color": "#3564aa",
+    "stripe": "#edc68a"
+  }
+}

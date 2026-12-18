@@ -1,0 +1,18 @@
+{
+  "format": "moso.asset",
+  "version": 1,
+  "generator": "rock",
+  "revision": 1,
+  "unit": "m",
+  "up": "Y",
+  "front": "+Z",
+  "origin": "bottom-center",
+  "seed": 702,
+  "params": {
+    "width": 2,
+    "height": 1.36,
+    "rough": 0.44,
+    "detail": 1,
+    "tone": "#78818c"
+  }
+}
