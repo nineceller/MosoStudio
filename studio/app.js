@@ -30,7 +30,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenus();if(doc
 orbit.addEventListener('change',draw);
 function fit(i=angle){angle=i;camera.far=Math.max(200,size.length()*12/Math.min(1,camera.aspect));camera.near=Math.max(.00001,Math.min(.001,size.length()/1000));camera.updateProjectionMatrix();const dir=new T.Vector3(...[[.55,.34,1],[0,0,1],[1,0,0],[0,1,.00001]][i]);orbit.target.copy(center);camera.position.copy(center).addScaledVector(dir.normalize(),size.length()*1.74/Math.min(1,camera.aspect));orbit.update();draw()}
 new ResizeObserver(()=>{if(!canvas.clientWidth||!canvas.clientHeight)return;camera.aspect=canvas.clientWidth/canvas.clientHeight;camera.updateProjectionMatrix();renderer?.setSize(canvas.clientWidth,canvas.clientHeight,false);if(asset)fit()}).observe(canvas);
-import {library} from './library.js';
+import {library} from './library.ts';
 const history=[],future=[];let committed,base=null,baseline='',title='',db;
 function dirty(){return !!asset&&JSON.stringify(asset.recipe)!==baseline}
 function label(){
@@ -50,7 +50,7 @@ function versions(){
  el.disabled=el.options.length===1;
 }
 $('versions').onchange=e=>{const v=base?.past.find(x=>String(x.version)===e.target.value);e.target.value='';if(v)try{apply(forge.validate(v.recipe));$('status').textContent='已载入 v'+v.version+'，可撤销，保存后生成新版'}catch(err){report(err)}};
-import {importGLB} from './glb.js';
+import {importGLB} from './glb.ts';
 $('category').add(new Option('外部','外部'));
 function definition(id){return id==='staticMesh'?{title:'静态网格',tag:'外部',fields:{}}:id==='assembly'?{title:'组合模型',tag:'组合',fields:{}}:forge.registry.get(id)}
 $('category').add(new Option('组合','组合'));

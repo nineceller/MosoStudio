@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {importGLB} from './studio/glb.js';
+import {importGLB} from './studio/glb.ts';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 {
  globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}};
@@ -16,7 +16,7 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
  await assert.rejects(importGLB(binary.slice(0,16),f));assert.equal(f.resources(),0);delete globalThis.FileReader;
  console.log('GLB static, native and assembly round trips OK');
 }
-import {library} from './studio/library.js';
+import {library} from './studio/library.ts';
 import * as current from 'three';
 import * as legacy from 'three-r170';
 import {createForge} from './src/index.js';
