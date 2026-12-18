@@ -1,6 +1,10 @@
 import { createMoso } from 'moso-studio';
 import type { Recipe } from 'moso-studio';
 import * as T from 'three';
+import type { MaterialPatch as TexturePatch } from '../src/types.ts';
+// @ts-expect-error Only supported texture families are portable.
+const badPattern: TexturePatch = { pattern: 'missing' };
+void badPattern;
 const m = createMoso(T);
 const pine: Recipe<'pine'> = m.recipe('pine', { height: 5 });
 const pair = m.combine([pine, m.recipe('mask')]);

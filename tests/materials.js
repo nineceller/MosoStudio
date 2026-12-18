@@ -5,6 +5,39 @@ import * as legacy from 'three-r170';
 import { createMoso } from 'moso-studio';
 import { createMoso as fromSDK } from '../dist/moso-core.js';
 
+for (const [T, make] of [
+  [legacy, createMoso],
+  [current, createMoso],
+  [current, fromSDK],
+]) {
+  const f = make(T);
+  const hashes = new Set();
+  for (const pattern of ['wood', 'rock', 'leather', 'fabric', 'metal']) {
+    const r = f.recipe('feather');
+    r.materials = { vane: { pattern } };
+    function sample(seed) {
+      r.materials.vane.textureSeed = seed;
+      const a = f.build(r),
+        b = f.build(JSON.parse(JSON.stringify(r)));
+      const m = a.root.children[0];
+      assert(m.geometry.attributes.uv);
+      const t = m.material[0].map;
+      assert.equal(t, b.root.children[0].material[0].map);
+      const hash = createHash('sha256').update(t.image.data).digest('hex');
+      a.dispose();
+      b.dispose();
+      assert.equal(f.resources(), 0);
+      return hash;
+    }
+    const hash = sample(10);
+    assert.equal(hash, sample(10));
+    assert.notEqual(hash, sample(11));
+    hashes.add(hash);
+  }
+  assert.equal(hashes.size, 5);
+  for (const v of [{ pattern: 'bad' }, { textureSeed: 1.1 }, { strength: 2 }, { textureScale: 0 }])
+    assert.throws(() => f.materials.validate(v));
+}
 for (const [T, create] of [
   [legacy, createMoso],
   [current, createMoso],

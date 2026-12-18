@@ -1,4 +1,9 @@
+export const patterns = ['none', 'wood', 'rock', 'leather', 'fabric', 'metal'] as const;
 export interface PBR {
+  pattern: (typeof patterns)[number];
+  strength: number;
+  textureSeed: number;
+  textureScale: number;
   color: string;
   roughness: number;
   metalness: number;
@@ -20,6 +25,10 @@ export const slots = {
 } as const;
 export type Slot<K extends keyof typeof slots> = (typeof slots)[K][number];
 export const defaults: Readonly<PBR> = Object.freeze({
+  pattern: 'none',
+  strength: 0.6,
+  textureScale: 2,
+  textureSeed: 702,
   color: '#ffffff',
   roughness: 0.8,
   metalness: 0,
@@ -46,6 +55,21 @@ export function patch(input: unknown): MaterialPatch {
           throw Error('材质颜色无效：' + key);
         out[key] = v.toLowerCase();
         break;
+      case 'pattern':
+        if (!patterns.some((t) => v === t)) throw Error('纹理类型错误');
+        out.pattern = v as PBR['pattern'];
+        break;
+      case 'textureSeed':
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 65535)
+          throw Error('纹理种子错误');
+        out.textureSeed = v;
+        break;
+      case 'textureScale':
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0.1 || v > 16)
+          throw Error('纹理缩放错误');
+        out.textureScale = v;
+        break;
+      case 'strength':
       case 'roughness':
       case 'metalness':
       case 'opacity':

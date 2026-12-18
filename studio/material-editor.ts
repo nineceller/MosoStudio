@@ -74,6 +74,58 @@ export function materialEditor(
         remember,
         key === 'emissiveIntensity' ? 100 : 1,
       );
+    const type = document.createElement('select');
+    type.dataset.field = 'pattern';
+    type.setAttribute('aria-label', '程序纹理');
+    for (const [id, name] of Object.entries({
+      none: '基础 · 可选颗粒',
+      wood: '木纹',
+      rock: '岩石',
+      leather: '皮革',
+      fabric: '布料',
+      metal: '拉丝金属',
+    }))
+      type.add(new Option(name, id));
+    type.value = p.pattern;
+    type.onchange = () => {
+      write({ pattern: type.value as PBR['pattern'] });
+      remember();
+      render();
+    };
+    panel.append(type);
+    if (p.pattern !== 'none') {
+      panel.querySelector<HTMLInputElement>('[data-field="grain"]')!.disabled = true;
+      control(
+        panel,
+        'strength',
+        '纹理强度',
+        p.strength,
+        (v) => write({ strength: Number(v) }),
+        remember,
+      );
+      control(
+        panel,
+        'textureScale',
+        '重复次数',
+        p.textureScale,
+        (v) => write({ textureScale: Number(v) }),
+        remember,
+        16,
+        0.1,
+        0.1,
+      );
+      control(
+        panel,
+        'textureSeed',
+        '纹理种子',
+        p.textureSeed,
+        (v) => write({ textureSeed: Number(v) }),
+        remember,
+        65535,
+        0,
+        1,
+      );
+    }
   }
   function sync() {
     const prev = list.value,
