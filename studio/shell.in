@@ -111,6 +111,10 @@
           </div>
         </div>
         <details open>
+          <summary>材质 · PBR</summary>
+          <div id="materials"></div>
+        </details>
+        <details open>
           <summary>生成参数</summary>
           <div id="fields"></div>
         </details>

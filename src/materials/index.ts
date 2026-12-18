@@ -3,6 +3,12 @@ import { tint } from './tint.ts';
 import { createRNG } from '../rng.ts';
 import { defaults, patch, slots, type MaterialPatch } from './schema.ts';
 
+import type { PBR } from './schema.ts';
+interface Binding {
+  slot: string;
+  p: PBR;
+}
+export const binding = new WeakMap<Three.Object3D, Binding[]>();
 function grainTexture(T: typeof Three) {
   const rng = createRNG(909),
     a = new Uint8Array(64 * 64 * 4);
@@ -50,14 +56,23 @@ export function createMaterials(T: typeof Three) {
     slots: (id: keyof typeof slots) => [...slots[id]],
   };
   function scope(overrides: Record<string, MaterialPatch> = {}) {
+    const info = new Map<Three.Material, Binding>();
+    function bind(o: Three.Mesh) {
+      const a = Array.isArray(o.material) ? o.material : [o.material];
+      binding.set(
+        o,
+        a.map((m) => info.get(m)!),
+      );
+    }
     const held = new Set<string>();
     let released = false;
     function surface(slot: string, base: MaterialPatch, shade = 1) {
       if (released) throw Error('材质作用域已释放');
       const p = { ...defaults, ...patch(base), ...overrides[slot] };
       if (!Number.isFinite(shade) || shade < 0) throw Error('无效材质亮度');
+      const snapshot = { slot, p: { ...p } };
       if (shade !== 1) p.color = tint(T, p.color, shade);
-      const key = JSON.stringify(p);
+      const key = JSON.stringify([slot, p, snapshot.p.color]);
       let rec = pool.get(key);
       if (!rec) {
         const { grain: useGrain, doubleSided, ...params } = p;
@@ -79,6 +94,7 @@ export function createMaterials(T: typeof Three) {
         held.add(key);
         rec.users++;
       }
+      info.set(rec.material, snapshot);
       return rec.material;
     }
     function material(color: string, flatShading = false, grain = false) {
@@ -99,7 +115,7 @@ export function createMaterials(T: typeof Three) {
       }
       held.clear();
     }
-    return { surface, material, dispose };
+    return { surface, material, dispose, bind };
   }
   return { api, scope, resources: () => pool.size + Number(!!grain) };
 }

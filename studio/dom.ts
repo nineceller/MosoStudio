@@ -1,4 +1,5 @@
 interface Elements {
+  materials: HTMLDivElement;
   load: HTMLElementTagNameMap['button'];
   file: HTMLElementTagNameMap['input'];
   save: HTMLElementTagNameMap['button'];

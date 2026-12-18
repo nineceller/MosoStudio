@@ -72,6 +72,30 @@ try {
   q('#piece').selectedIndex = 1;
   q('#piece').dispatchEvent(new w.Event('change'));
   assert.ok(!q('#zoomPart').disabled);
+  const change = (s, v) => {
+    const el = q(s);
+    el.value = v;
+    for (const t of ['input', 'change']) el.dispatchEvent(new w.Event(t));
+  };
+  const slot = '#materials select',
+    metal = '[data-field="metalness"]';
+  change(slot, '1:needles');
+  change(metal, '0.82');
+  click('#undo');
+  assert.equal(q(metal).value, '0');
+  click('#redo');
+  assert.equal(q(metal).value, '0.82');
+  change(slot, '0:needles');
+  assert.equal(q(metal).value, '0');
+  click('#items [data-id="mask"]');
+  assert.equal(q(slot).options.length, 3);
+  change(slot, '0:trim');
+  change(metal, '0.79');
+  click('#save');
+  click('#materials button');
+  assert.equal(q(metal).value, '0');
+  click('#undo');
+  assert.equal(q(metal).value, '0.79');
   if (errors.length) throw errors[0];
   console.log('Offline editor DOM, history, storage, assembly and selection OK');
 } finally {

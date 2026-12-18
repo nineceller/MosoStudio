@@ -723,6 +723,28 @@ section {
   display: block;
   font-size: 10px;
 }
+.setting {
+  display: grid;
+  grid-template-columns: 66px minmax(40px, 1fr) 54px;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.setting input {
+  min-width: 0;
+  max-width: 100%;
+  accent-color: #8ad9bd;
+}
+.setting output {
+  text-align: right;
+  font: 11px monospace;
+  color: #a5d9c6;
+}
+aside:last-child select {
+  width: 100%;
+  margin: 5px 0;
+}
 #library input {
   width: 100%;
   padding: 6px;

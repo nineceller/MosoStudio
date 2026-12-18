@@ -1,3 +1,4 @@
+import { materialEditor } from './material-editor.ts';
 import { createThumbnail } from './thumbnail.ts';
 import { bindFiles } from './files.ts';
 import * as T from 'three';
@@ -338,7 +339,12 @@ function remember() {
   $('undo').disabled = !timeline.canUndo;
   $('redo').disabled = !timeline.canRedo;
 }
-function show(data: Asset, refresh = true) {
+const materials = materialEditor(
+  () => asset,
+  (v) => show(forge.validate(v), false, true),
+  remember,
+);
+function show(data: Asset, refresh = true, painting = false) {
   const next = forge.build(data);
   tool.detach();
   asset?.dispose();
@@ -379,6 +385,7 @@ function show(data: Asset, refresh = true) {
   $('info').textContent = stats;
   $('status').textContent = renderer ? '本地编辑 · 就绪' : '无 WebGL 预览';
   inspect();
+  if (!painting) materials.sync();
   if (refresh) {
     editor(
       data,
@@ -461,8 +468,9 @@ function readout() {
   $('coords').textContent =
     `位置 m  ${fmt(o.position)}\n旋转 °  ${fmt(o.rotation, 180 / Math.PI)}\n缩放    ${fmt(o.scale)}`;
 }
-function select(id: string) {
+function select(id: string, face?: T.Object3D, index?: number, silent = false) {
   const o = asset.root.children.find((v) => v.visible && v.userData.partId === id);
+  if (!silent) materials.pick(o, face, index);
   selected = o ? id : '';
   $('piece').value = selected;
   if (o) tool.attach(o);
@@ -480,7 +488,7 @@ function options() {
     counts.set(o.name, n);
     el.add(new Option(`${o.name} · ${n}`, o.userData.partId));
   }
-  select(selected);
+  select(selected, undefined, undefined, true);
 }
 $('piece').onchange = () => select($('piece').value);
 $('restorePart').onclick = () => {

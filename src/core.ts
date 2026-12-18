@@ -214,6 +214,7 @@ export function createMoso(T: typeof Three) {
     ) {
       owned.add(g);
       const o = new T.Mesh(g, m);
+      scope.bind(o);
       o.name = name;
       o.position.set(x, y, z);
       root.add(o);

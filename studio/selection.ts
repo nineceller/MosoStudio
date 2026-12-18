@@ -5,7 +5,7 @@ export function bindSelection(
   camera: T.Camera,
   tool: TransformControls,
   root: () => T.Group,
-  select: (id: string) => void,
+  select: (id: string, face?: T.Object3D, index?: number) => void,
 ) {
   const ray = new T.Raycaster();
   let press: [number, number] | null = null;
@@ -31,11 +31,12 @@ export function bindSelection(
       ),
       camera,
     );
-    let hit: T.Object3D | null | undefined = ray.intersectObjects(
+    const result = ray.intersectObjects(
       root().children.filter((o) => o.visible),
       true,
-    )[0]?.object;
+    )[0];
+    let hit: T.Object3D | null | undefined = result?.object;
     while (hit && hit.parent !== root()) hit = hit.parent;
-    select(hit?.userData.partId);
+    select(hit?.userData.partId, result?.object, result?.face?.materialIndex);
   });
 }
