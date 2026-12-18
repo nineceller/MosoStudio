@@ -28,7 +28,7 @@ function closeMenus(except){for(const m of menus)if(m!==except)m.open=false}
 document.addEventListener('click',e=>{const item=e.target.closest('[data-for]');closeMenus(item?null:e.target.closest('header details'));if(item)$(item.dataset.for).click()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenus();if(document.body.classList.contains('focus'))$('focus').click()}});
 orbit.addEventListener('change',draw);
-function fit(i=angle){angle=i;const dir=new T.Vector3(...[[.55,.34,1],[0,0,1],[1,0,0],[0,1,.00001]][i]);orbit.target.copy(center);camera.position.copy(center).addScaledVector(dir.normalize(),size.length()*1.74/Math.min(1,camera.aspect));orbit.update();draw()}
+function fit(i=angle){angle=i;camera.far=Math.max(200,size.length()*12/Math.min(1,camera.aspect));camera.near=Math.max(.00001,Math.min(.001,size.length()/1000));camera.updateProjectionMatrix();const dir=new T.Vector3(...[[.55,.34,1],[0,0,1],[1,0,0],[0,1,.00001]][i]);orbit.target.copy(center);camera.position.copy(center).addScaledVector(dir.normalize(),size.length()*1.74/Math.min(1,camera.aspect));orbit.update();draw()}
 new ResizeObserver(()=>{if(!canvas.clientWidth||!canvas.clientHeight)return;camera.aspect=canvas.clientWidth/canvas.clientHeight;camera.updateProjectionMatrix();renderer?.setSize(canvas.clientWidth,canvas.clientHeight,false);if(asset)fit()}).observe(canvas);
 import {library} from './library.js';
 const history=[],future=[];let committed,base=null,baseline='',title='',db;
@@ -50,7 +50,9 @@ function versions(){
  el.disabled=el.options.length===1;
 }
 $('versions').onchange=e=>{const v=base?.past.find(x=>String(x.version)===e.target.value);e.target.value='';if(v)try{apply(forge.validate(v.recipe));$('status').textContent='已载入 v'+v.version+'，可撤销，保存后生成新版'}catch(err){report(err)}};
-function definition(id){return id==='assembly'?{title:'组合模型',tag:'组合',fields:{}}:forge.registry.get(id)}
+import {importGLB} from './glb.js';
+$('category').add(new Option('外部','外部'));
+function definition(id){return id==='staticMesh'?{title:'静态网格',tag:'外部',fields:{}}:id==='assembly'?{title:'组合模型',tag:'组合',fields:{}}:forge.registry.get(id)}
 $('category').add(new Option('组合','组合'));
 const thumbs=new Map(),recent=new Map();
 for(const tag of new Set([...forge.registry.values()].map(d=>d.tag)))$('category').add(new Option(tag,tag));
@@ -125,7 +127,7 @@ function show(data,refresh=true){let next=forge.build(data);tool.detach();asset?
 function apply(data){show(data);remember()}
 function travel(a,b){if(!a.length)return;b.push(committed);committed=a.pop();show(JSON.parse(committed));remember()}
 $('undo').onclick=()=>travel(history,future);$('redo').onclick=()=>travel(future,history);$('reset').onclick=()=>apply(forge.recipe(asset.recipe.generator));
-function editor(data){const id=data.generator,def=definition(id),fields=$('fields');fields.replaceChildren();$('name').textContent=def.title;$('reset').disabled=id==='assembly';if(data.items)fields.textContent='选择成员后用 W / E / R 调整。点资产旁的 + 继续添加。';
+function editor(data){const id=data.generator,def=definition(id),fields=$('fields');fields.replaceChildren();$('name').textContent=def.title;$('reset').disabled=!forge.registry.has(id);if(id==='staticMesh')fields.textContent='外部静态网格 · 保留形状与基础色，可变换部件，不含生成参数。';if(data.items)fields.textContent='选择成员后用 W / E / R 调整。点资产旁的 + 继续添加。';
  for(let el of $('items').children)el.classList.toggle('on',el.dataset.id===id);
  for(let [key,[label,val,min,max,step]] of Object.entries(def.fields)){
   const row=document.createElement('label'),isColor=typeof val==='string';row.innerHTML=`<div class="row">${label}<output></output></div><input type="${isColor?'color':'range'}">`;
@@ -139,8 +141,8 @@ for(let [id,d] of forge.registry){let b=document.createElement('button');b.datas
 Array.from($('views').children).slice(0,4).forEach((b,i)=>b.onclick=()=>fit(i));$('wire').onclick=()=>{wire=$('wire').classList.toggle('on');draw()};$('grid').onclick=()=>{grid.visible=$('grid').classList.toggle('on');draw()};
 function download(name,blob){const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 $('json').onclick=()=>download(title+'.moso.json',new Blob([JSON.stringify(asset.recipe,null,2)],{type:'application/json'}));
-$('glb').onclick=async()=>{let copy=forge.build(asset.recipe);try{const buffer=await new GLTFExporter().parseAsync(copy.root,{binary:true});download(copy.recipe.generator+'.glb',new Blob([buffer],{type:'model/gltf-binary'}))}catch(e){$('status').textContent='导出失败：'+e.message}finally{copy.dispose()}};
-$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;try{if(file.size>1048576)throw Error('配方超过 1 MiB');openDoc(JSON.parse(await file.text()),null,file.name.replace(/\.(moso\.|forge\.)?json$/i,''),true)}catch(err){$('status').textContent='导入失败：'+err.message}finally{e.target.value=''}};
+$('glb').onclick=async()=>{const filename=title+'.glb';let copy=forge.build(asset.recipe);try{const buffer=await new GLTFExporter().parseAsync(copy.root,{binary:true});download(filename,new Blob([buffer],{type:'model/gltf-binary'}))}catch(e){$('status').textContent='导出失败：'+e.message}finally{copy.dispose()}};
+$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;try{if(file.size>32*1024*1024)throw Error('文件超过 32 MiB');const glb=/\.glb$/i.test(file.name);const r=glb?await importGLB(await file.arrayBuffer(),forge):JSON.parse(await file.text());openDoc(r,null,file.name.replace(/\.(?:(?:moso\.|forge\.)?json|glb)$/i,''),true)}catch(err){$('status').textContent='导入失败：'+err.message}finally{e.target.value=''}};
 let selected='',press=null;
 const tool=new TransformControls(camera,canvas),boxHelper=new T.BoxHelper(new T.Group(),0x84ffda),ray=new T.Raycaster();
 boxHelper.visible=false;tool.setSize(.78);scene.add(tool.getHelper(),boxHelper);

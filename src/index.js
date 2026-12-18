@@ -8,6 +8,15 @@ export function createMoso(T){
  function register(id,def){if(registry.has(id)||!def.build)throw Error('生成器冲突或缺失');registry.set(id,def)}
  for(const [id,d] of Object.entries(models))register(id,d);
  function recipe(id,params={},seed=702){
+  if(id==='staticMesh'){
+   const parts=params?.parts;let total=0;
+   if(!Array.isArray(parts)||!parts.length||parts.length>128||Object.keys(params).length!==1)throw Error('外部网格数量应为 1–128');
+   const clean=parts.map(({color,points})=>{
+    if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||!Array.isArray(points)||!points.length||points.length%9||(total+=points.length)>90000||!points.every(x=>Number.isFinite(x)&&Math.abs(x)<=10000))throw Error('外部网格数据无效');
+    return {color,points:points.slice()};
+   });
+   return {format:'moso.asset',version:1,generator:id,revision:1,unit:'m',up:'Y',front:'+Z',origin:'bottom-center',seed:702,params:{parts:clean}};
+  }
   const def=registry.get(id);if(!def||!Number.isInteger(seed)||seed<0||seed>4294967295)throw Error('生成器或种子无效');
   if(!params||typeof params!=='object'||Array.isArray(params)||Object.keys(params).some(k=>!Object.hasOwn(def.fields,k)))throw Error('未知参数');
   const values={};for(const [k,[label,init,lo,hi,step]] of Object.entries(def.fields)){
@@ -49,7 +58,11 @@ export function createMoso(T){
     for(const item of data.items){
      const a=build(item);members.push(a);const bounds=new T.Box3().setFromObject(a.root,true);
      a.root.position.x=x-bounds.min.x;x+=bounds.max.x-bounds.min.x+.15;
-     a.root.name=registry.get(item.generator).title+' '+members.length;a.root.userData.partId='member:'+members.length;root.add(a.root);
+     a.root.name=(registry.get(item.generator)?.title??'静态网格')+' '+members.length;a.root.userData.partId='member:'+members.length;root.add(a.root);
+    }
+   }else if(data.generator==='staticMesh'){
+    for(const {points,color} of data.params.parts){
+     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.computeVertexNormals();mesh('静态网格',g,material(color,true));
     }
    }else registry.get(data.generator).build({T,geom,material,mesh,rng:createRNG(data.seed),p:data.params});
    const box=new T.Box3().setFromObject(root,true),c=box.getCenter(new T.Vector3());if(box.isEmpty())throw Error('空资产');

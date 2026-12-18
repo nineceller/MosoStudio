@@ -1,5 +1,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {importGLB} from './studio/glb.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+{
+ globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}};
+ const f=createForge(current),exporter=new GLTFExporter();
+ const mesh=new current.Mesh(new current.BoxGeometry(),new current.MeshStandardMaterial({color:0x556677}));
+ const binary=await exporter.parseAsync(mesh,{binary:true});
+ const r=await importGLB(binary,f);assert.equal(r.params.parts[0].points.length,108);
+ assert.equal(r.params.parts[0].color,'#556677');
+ for(const data of [r,f.recipe('basics'),f.combine([r,r])]){
+  const a=f.build(data);const bytes=await exporter.parseAsync(a.root,{binary:true});
+  assert.deepEqual(await importGLB(bytes,f),data);a.dispose();
+ }
+ await assert.rejects(importGLB(binary.slice(0,16),f));assert.equal(f.resources(),0);delete globalThis.FileReader;
+ console.log('GLB static, native and assembly round trips OK');
+}
 import {library} from './studio/library.js';
 import * as current from 'three';
 import * as legacy from 'three-r170';
