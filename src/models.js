@@ -4,7 +4,7 @@ const tint=(T,c,k)=>'#'+new T.Color(c).multiplyScalar(k).getHexString();
 export const models={
  pine:{title:'山松',tag:'植被',random:true,fields:{height:['树高 / m',6,2,15,.1],width:['冠幅 / m',3.6,1,7,.1],layers:['枝层',6,3,10,1],density:['每层枝数',8,5,12,1],leaf:['针叶','#39846a'],wood:['树皮','#854931']},build({T,p,geom,mesh,material,rng}){
   const h=p.height,r=p.width/2,bark=material(p.wood,true,true),v=(...a)=>new T.Vector3(...a);
-  function branch(name,a,b,rad){let m=mesh(name,geom.cylinderGeometry(rad*.16,rad,a.distanceTo(b),7),bark);m.position.lerpVectors(a,b,.5);m.quaternion.setFromUnitVectors(v(0,1,0),b.clone().sub(a).normalize())}
+  function branch(name,a,b,rad){let m=mesh(name,geom.cylinderGeometry(rad*.16,rad,a.distanceTo(b),7),bark);m.position.lerpVectors(a,b,.5);m.quaternion.setFromUnitVectors(v(0,1,0),b.clone().sub(a).normalize());return m}
   branch('主干',v(0,0,0),v(0,h*.94,0),h*.033);
   for(let i=0;i<7;i++)branch('根须',v(0,h*.078,0),v(h*.075*sin(i*.9),.007*h,h*.075*cos(i*.9)),h*.021);
   const crown=new T.DodecahedronGeometry(1);
@@ -12,9 +12,9 @@ export const models={
    let rand=rng.fork('layer'+j),t=j/p.layers,y=h*(.28+.59*t),w=r*(1-.79*t),phase=rand()*6;
    for(let i=0;i<p.density;i++){
     let angle=phase+(i+rand()*.32)*2*PI/p.density,len=w*(.76+.24*rand()),x=sin(angle)*len,z=cos(angle)*len,dy=h*(rand()-.7)*.058;
-    branch('侧枝',v(0,y,0),v(x*.84,y+dy,z*.84),h*.009*(1-.55*t));
+    branch('侧枝',v(0,y,0),v(x*.84,y+dy,z*.84),h*.009*(1-.55*t)).userData.partId=`branch:${j}:${i}`;
     let tuft=mesh('针叶簇',crown,material(tint(T,p.leaf,.52+t*.83+Math.floor(rand()*3)*.12),true),x*.58,y+dy+h*.03,z*.58);
-    tuft.scale.set(w*.34,h*.076,len*.56);tuft.rotation.set(.22,angle,rand()*.28,'YXZ');
+    tuft.userData.partId=`tuft:${j}:${i}`;tuft.scale.set(w*.34,h*.076,len*.56);tuft.rotation.set(.22,angle,rand()*.28,'YXZ');
    }
   }
   mesh('树梢',new T.ConeGeometry(r*.24,h*.25,8),material(tint(T,p.leaf,1.4),true),0,h*.875,0);

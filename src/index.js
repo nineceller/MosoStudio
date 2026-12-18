@@ -17,7 +17,14 @@ export function createMoso(T){
   }
   return {format:'moso.asset',version:1,generator:id,revision:def.revision??1,unit:'m',up:'Y',front:'+Z',origin:'bottom-center',seed,params:values};
  }
- function validate(input){if(input?.format==='bagua.forge' && input.version===1)input={...input,format:'moso.asset'};const r=recipe(input.generator,input.params,input.seed);for(const k of Object.keys(r))if(k!=='params'&&input[k]!==r[k])throw Error('不支持的资产字段：'+k);if(!input.params||Object.keys(input.params).length!==Object.keys(r.params).length)throw Error('配方不完整');return r}
+ function validate(input){if(input?.format==='bagua.forge' && input.version===1)input={...input,format:'moso.asset'};const r=recipe(input.generator,input.params,input.seed);for(const k of Object.keys(r))if(k!=='params'&&input[k]!==r[k])throw Error('不支持的资产字段：'+k);if(!input.params||Object.keys(input.params).length!==Object.keys(r.params).length)throw Error('配方不完整');
+  if(input.transforms!==undefined){
+   const t=input.transforms;if(!t||typeof t!=='object'||Array.isArray(t))throw Error('部件变换格式错误');
+   r.transforms={};for(const [id,v] of Object.entries(t)){
+    if(!/^.{1,32}:\d{1,3}(:\d{1,3})?$/.test(id)||!Array.isArray(v)||v.length!==10||!v.every(x=>Number.isFinite(x)&&Math.abs(x)<=10000)||Math.abs(Math.hypot(...v.slice(3,7))-1)>1e-5||v.slice(7).some(x=>x<.001))throw Error('无效部件变换');
+    r.transforms[id]=v.slice();
+   }
+  }return r}
  function build(input){const data=validate(input),root=new T.Group(),owned=new Set(),held=new Set();root.name=data.generator;root.userData.recipe=data;
   function share(k,fn){let rec=pool.get(k);if(!rec){rec={obj:fn(),n:0};pool.set(k,rec)}if(!held.has(k)){held.add(k);rec.n++}return rec.obj}
   function material(color,flat=false,grain=false){
@@ -29,7 +36,20 @@ export function createMoso(T){
   try{registry.get(data.generator).build({T,geom,material,mesh,rng:createRNG(data.seed),p:data.params});
    const box=new T.Box3().setFromObject(root,true),c=box.getCenter(new T.Vector3());if(box.isEmpty())throw Error('空资产');
    for(let child of root.children)child.position.sub(new T.Vector3(c.x,box.min.y,c.z));root.updateMatrixWorld(true);
-   return {root,recipe:data,dispose};
+   const counters=new Map(),base=new Map();
+   for(const o of root.children){
+    const n=counters.get(o.name)??0;counters.set(o.name,n+1);
+    const id=o.userData.partId??=o.name+':'+n;
+    base.set(id,{p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()});
+    const t=data.transforms?.[id];if(!t)continue;
+    o.position.add(new T.Vector3().fromArray(t));o.quaternion.multiply(new T.Quaternion().fromArray(t,3));o.scale.multiply(new T.Vector3().fromArray(t,7));
+   }
+   root.updateMatrixWorld(true);
+   function capture(o){const id=o.userData.partId,b=base.get(id);if(!b||o.parent!==root)throw Error('部件不属于此模型');
+    const v=[...o.position.clone().sub(b.p).toArray(),...b.q.clone().invert().multiply(o.quaternion).normalize().toArray(),...o.scale.clone().divide(b.s).toArray()];
+    data.transforms=validate({...data,transforms:{...data.transforms,[id]:v}}).transforms;
+   }
+   return {root,recipe:data,dispose,capture};
   }catch(e){dispose();throw e}
  }
  return {register,registry,geom,recipe,validate,build,resources:()=>pool.size};
