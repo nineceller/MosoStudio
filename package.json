@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "build": "npm run typecheck && node build.js",
-    "test": "node test.js",
+    "test": "node test.js && node tests/geometry.js",
     "format": "prettier --write . studio/shell.in",
     "format:check": "prettier --check . studio/shell.in",
     "lint": "eslint . --max-warnings 0",

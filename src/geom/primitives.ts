@@ -13,7 +13,10 @@
  * anchor 为 "bottom" 时几何体底面落在 y=0。
  */
 
-export function createPrimitives(THREE) {
+import type * as T from 'three';
+type Triple = readonly [number, number, number];
+type Anchor = 'center' | 'bottom';
+export function createPrimitives(THREE: typeof T) {
   const {
     BoxGeometry,
     CylinderGeometry,
@@ -33,7 +36,7 @@ export function createPrimitives(THREE) {
     tP = new Vector3(),
     tS = new Vector3();
 
-  function boxGeometry(w, h, d, anchor = 'center') {
+  function boxGeometry(w: number, h: number, d: number, anchor: Anchor = 'center') {
     const g = new BoxGeometry(w, h, d),
       uv = g.attributes.uv,
       pos = g.attributes.position,
@@ -52,7 +55,13 @@ export function createPrimitives(THREE) {
     return g;
   }
 
-  function roundedBoxGeometry(w, h, d, radius = 0.02, anchor = 'center') {
+  function roundedBoxGeometry(
+    w: number,
+    h: number,
+    d: number,
+    radius = 0.02,
+    anchor: Anchor = 'center',
+  ) {
     radius = Math.min(radius, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4);
     const g = new BoxGeometry(w, h, d, 3, 3, 3),
       pos = g.attributes.position,
@@ -62,7 +71,7 @@ export function createPrimitives(THREE) {
       hh = h / 2,
       hd = d / 2;
     // 把中间分段的顶点推到 (half - radius)，外层顶点留在 half
-    const snap = (v, half) => {
+    const snap = (v: number, half: number) => {
       const a = Math.abs(v),
         s = Math.sign(v);
       return a > half - 1e-5 ? s * half : s * (half - radius);
@@ -103,7 +112,14 @@ export function createPrimitives(THREE) {
     return g;
   }
 
-  function cylinderGeometry(rTop, rBot, height, segments = 16, open = false, anchor = 'center') {
+  function cylinderGeometry(
+    rTop: number,
+    rBot: number,
+    height: number,
+    segments = 16,
+    open = false,
+    anchor: Anchor = 'center',
+  ) {
     const g = new CylinderGeometry(rTop, rBot, height, segments, 1, open),
       uv = g.attributes.uv,
       pos = g.attributes.position,
@@ -117,8 +133,14 @@ export function createPrimitives(THREE) {
     return g;
   }
 
-  function tubeGeometry(points, radius = 0.03, radialSegments = 8, closed = false, tension = 0) {
-    const pts = points.map((p) => (p.isVector3 ? p : new Vector3(p[0], p[1], p[2])));
+  function tubeGeometry(
+    points: readonly (Triple | T.Vector3)[],
+    radius = 0.03,
+    radialSegments = 8,
+    closed = false,
+    tension = 0,
+  ) {
+    const pts = points.map((p) => ('isVector3' in p ? p : new Vector3(p[0], p[1], p[2])));
     const curve = new CatmullRomCurve3(pts, closed, 'catmullrom', tension);
     const len = curve.getLength();
     const segs = Math.max(2, Math.ceil(len / Math.max(0.08, radius * 3)));
@@ -129,7 +151,10 @@ export function createPrimitives(THREE) {
     return g;
   }
 
-  function applyTransform(geo, { p = [0, 0, 0], r = [0, 0, 0], s = 1 } = {}) {
+  function applyTransform<G extends T.BufferGeometry>(
+    geo: G,
+    { p = [0, 0, 0], r = [0, 0, 0], s = 1 }: { p?: Triple; r?: Triple; s?: Triple | number } = {},
+  ) {
     tE.set(r[0], r[1], r[2]);
     tQ.setFromEuler(tE);
     tP.set(p[0], p[1], p[2]);
@@ -140,7 +165,10 @@ export function createPrimitives(THREE) {
     return geo;
   }
 
-  function setVertexColors(geo, color) {
+  function setVertexColors<G extends T.BufferGeometry>(
+    geo: G,
+    color: Triple | ((x: number, y: number, z: number) => Triple),
+  ) {
     const pos = geo.attributes.position,
       n = pos.count,
       arr = new Float32Array(n * 3);
@@ -154,7 +182,11 @@ export function createPrimitives(THREE) {
     return geo;
   }
 
-  function makeMesh(geo, mat, { cast = true, recv = true } = {}) {
+  function makeMesh(
+    geo: T.BufferGeometry,
+    mat: T.Material | T.Material[],
+    { cast = true, recv = true } = {},
+  ) {
     const m = new Mesh(geo, mat);
     m.castShadow = cast;
     m.receiveShadow = recv;

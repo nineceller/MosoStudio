@@ -13,40 +13,41 @@
  *   mergeMeshes(root, opts)           原型 By：整棵树按材质/阴影/layers 分桶合并，noMerge 子树原样保留
  */
 
-export function createMerge(THREE) {
+import type * as T from 'three';
+type Attr = T.BufferAttribute | T.InterleavedBufferAttribute;
+type Geo = T.BufferGeometry;
+type Bucket = { mat: T.Material; geos: Geo[]; cast: boolean; recv: boolean; layers: number };
+export function createMerge(THREE: typeof T) {
   const { BufferGeometry, BufferAttribute } = THREE;
 
-  function mergeAttributes(attributes) {
-    let TypedArray,
-      itemSize,
-      normalized,
-      gpuType = -1,
-      arrayLength = 0;
+  function mergeAttributes(attributes: Attr[]) {
+    if (!attributes.length) return null;
+    const first = attributes[0],
+      { itemSize, normalized } = first;
+    const TypedArray = first.array.constructor as T.TypedArrayConstructor;
+    const gpuType = 'gpuType' in first ? first.gpuType : undefined;
+    let arrayLength = 0;
     for (let i = 0; i < attributes.length; ++i) {
       const attribute = attributes[i];
-      if (TypedArray === undefined) TypedArray = attribute.array.constructor;
       if (TypedArray !== attribute.array.constructor) {
         console.error(
           'THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.array must be of consistent array types across matching attributes.',
         );
         return null;
       }
-      if (itemSize === undefined) itemSize = attribute.itemSize;
       if (itemSize !== attribute.itemSize) {
         console.error(
           'THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.itemSize must be consistent across matching attributes.',
         );
         return null;
       }
-      if (normalized === undefined) normalized = attribute.normalized;
       if (normalized !== attribute.normalized) {
         console.error(
           'THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.normalized must be consistent across matching attributes.',
         );
         return null;
       }
-      if (gpuType === -1) gpuType = attribute.gpuType;
-      if (gpuType !== attribute.gpuType) {
+      if (gpuType !== ('gpuType' in attribute ? attribute.gpuType : undefined)) {
         console.error(
           'THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.gpuType must be consistent across matching attributes.',
         );
@@ -59,7 +60,7 @@ export function createMerge(THREE) {
     let offset = 0;
     for (let i = 0; i < attributes.length; ++i) {
       const attribute = attributes[i];
-      if (attribute.isInterleavedBufferAttribute) {
+      if ('isInterleavedBufferAttribute' in attribute) {
         const tupleOffset = offset / itemSize;
         for (let j = 0, l = attribute.count; j < l; j++)
           for (let c = 0; c < itemSize; c++)
@@ -73,12 +74,13 @@ export function createMerge(THREE) {
     return result;
   }
 
-  function mergeGeometries(geometries, useGroups = false) {
+  function mergeGeometries(geometries: Geo[], useGroups = false) {
+    if (!geometries.length) return null;
     const isIndexed = geometries[0].index !== null;
     const attributesUsed = new Set(Object.keys(geometries[0].attributes));
     const morphAttributesUsed = new Set(Object.keys(geometries[0].morphAttributes));
-    const attributes = {},
-      morphAttributes = {};
+    const attributes: Record<string, Attr[]> = {},
+      morphAttributes: Record<string, Attr[][]> = {};
     const morphTargetsRelative = geometries[0].morphTargetsRelative;
     const merged = new BufferGeometry();
     let offset = 0;
@@ -134,11 +136,13 @@ export function createMerge(THREE) {
           return null;
         }
         if (morphAttributes[name] === undefined) morphAttributes[name] = [];
-        morphAttributes[name].push(geometry.morphAttributes[name]);
+        const target = geometry.morphAttributes[name as keyof Geo['morphAttributes']];
+        if (!target) return null;
+        morphAttributes[name].push(target);
       }
       if (useGroups) {
         let count;
-        if (isIndexed) count = geometry.index.count;
+        if (geometry.index) count = geometry.index.count;
         else if (geometry.attributes.position !== undefined)
           count = geometry.attributes.position.count;
         else {
@@ -157,7 +161,7 @@ export function createMerge(THREE) {
       let indexOffset = 0;
       const mergedIndex = [];
       for (let i = 0; i < geometries.length; ++i) {
-        const index = geometries[i].index;
+        const index = geometries[i].index!;
         for (let j = 0; j < index.count; ++j) mergedIndex.push(index.getX(j) + indexOffset);
         indexOffset += geometries[i].attributes.position.count;
       }
@@ -179,7 +183,8 @@ export function createMerge(THREE) {
       const numMorphTargets = morphAttributes[name][0].length;
       if (numMorphTargets === 0) break;
       merged.morphAttributes = merged.morphAttributes || {};
-      merged.morphAttributes[name] = [];
+      const output: Attr[] = [];
+      merged.morphAttributes[name as keyof Geo['morphAttributes']] = output;
       for (let i = 0; i < numMorphTargets; ++i) {
         const morphAttributesToMerge = [];
         for (let j = 0; j < morphAttributes[name].length; ++j)
@@ -193,14 +198,14 @@ export function createMerge(THREE) {
           );
           return null;
         }
-        merged.morphAttributes[name].push(mergedMorphAttribute);
+        output.push(mergedMorphAttribute);
       }
     }
     return merged;
   }
 
   const KEEP = ['position', 'normal', 'uv', 'color'];
-  function mergeCompat(list) {
+  function mergeCompat(list: Geo[]) {
     const geos = list.filter(Boolean).map((g) => {
       if (!g.attributes.uv)
         g.setAttribute(
@@ -234,13 +239,13 @@ export function createMerge(THREE) {
    * 原型 By：把一棵 Object3D 树按 (材质, 阴影开关, layers) 分桶合并成少量 Mesh。
    * 带 userData.noMerge 的子树、SkinnedMesh / InstancedMesh / 多材质 Mesh 不合并，原样挂到结果组下（保留世界变换）。
    */
-  function mergeMeshes(root, { castShadow = true, receiveShadow = true } = {}) {
+  function mergeMeshes(root: T.Object3D, { castShadow = true, receiveShadow = true } = {}) {
     root.updateMatrixWorld(true);
-    const buckets = new Map(),
-      keep = [];
+    const buckets = new Map<string, Bucket>(),
+      keep: T.Mesh[] = [];
     root.traverse((o) => {
-      if (!o.isMesh) return;
-      let p = o,
+      if (!(o instanceof THREE.Mesh)) return;
+      let p: T.Object3D | null = o,
         noMerge = false;
       for (; p; p = p.parent) {
         if (p.userData && p.userData.noMerge) {
@@ -248,7 +253,12 @@ export function createMerge(THREE) {
           break;
         }
       }
-      if (noMerge || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(o.material)) {
+      if (
+        noMerge ||
+        o instanceof THREE.SkinnedMesh ||
+        o instanceof THREE.InstancedMesh ||
+        Array.isArray(o.material)
+      ) {
         keep.push(o);
         return;
       }
@@ -268,7 +278,7 @@ export function createMerge(THREE) {
         });
       const g = o.geometry.clone();
       g.applyMatrix4(o.matrixWorld);
-      buckets.get(key).geos.push(g);
+      buckets.get(key)!.geos.push(g);
     });
     const out = new THREE.Group();
     for (const b of buckets.values()) {

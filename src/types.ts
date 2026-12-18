@@ -1,6 +1,7 @@
 import type * as T from 'three';
 import type { RNG } from './rng.ts';
 
+import type { GeometryTools } from './geom/index.ts';
 export interface Params {
   pine: {
     height: number;
@@ -70,16 +71,7 @@ export interface BuildContext<P> {
   T: typeof T;
   p: P;
   rng: RNG;
-  geom: {
-    cylinderGeometry(
-      top: number,
-      bottom: number,
-      height: number,
-      segments?: number,
-    ): T.BufferGeometry;
-    roundedBoxGeometry(w: number, h: number, d: number, r: number): T.BufferGeometry;
-    tubeGeometry(path: T.Vector3[], radius: number, segments: number): T.BufferGeometry;
-  };
+  geom: GeometryTools;
   mesh(
     name: string,
     g: T.BufferGeometry,

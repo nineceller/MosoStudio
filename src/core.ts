@@ -1,5 +1,5 @@
 // Geometry and RNG adapted from jimao-engine 06d3204, src/core/rng.js and src/geom.
-import { createGeom } from './geom/index.js';
+import { createGeom } from './geom/index.ts';
 import { createRNG } from './rng.ts';
 import { models } from './models.ts';
 import type {
