@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { decode } from '../studio/presets.ts';
+assert.throws(() => decode('{}'));
+assert.throws(() =>
+  decode(
+    JSON.stringify({ format: 'moso.material', version: 1, name: 'a', material: { opacity: 2 } }),
+  ),
+);
 import { createHistory } from '../studio/history.ts';
 const h = createHistory(2);
 for (const v of ['A', 'B', 'C', 'D']) h.record(v);
@@ -96,6 +103,21 @@ try {
   assert.equal(q(metal).value, '0');
   click('#undo');
   assert.equal(q(metal).value, '0.79');
+  if (errors.length) throw errors[0];
+  click('.presetRow button');
+  assert.equal(q('[data-field="pattern"]').value, 'wood');
+  change('[data-field="textureScale"]', '4');
+  click('.presets > button');
+  assert.equal(w.document.querySelectorAll('.presetRow').length, 6);
+  click('.presetRow:last-child button:nth-child(2)');
+  click('.presets > button:nth-of-type(3)');
+  assert.equal(w.document.querySelectorAll('.presetRow').length, 1);
+  change(metal, '0.64');
+  click('.presetRow button');
+  assert.equal(q(metal).value, '0');
+  click('.presetRow button:last-child');
+  assert.equal(q('[data-field="textureScale"]').value, '4');
+  assert.equal(q('.presetRow'), null);
   if (errors.length) throw errors[0];
   console.log('Offline editor DOM, history, storage, assembly and selection OK');
 } finally {

@@ -3,6 +3,7 @@ import type { Object3D } from 'three';
 import { slots } from '../src/materials/schema.ts';
 import { binding } from '../src/materials/index.ts';
 import { $ } from './dom.ts';
+import { presets } from './presets.ts';
 import { control } from './controls.ts';
 const names: Record<string, string> = {
   bark: '树皮',
@@ -164,5 +165,16 @@ export function materialEditor(
     remember();
     render();
   };
+  const library = document.createElement('details'),
+    summary = document.createElement('summary'),
+    body = document.createElement('div');
+  summary.textContent = '材质预设库';
+  library.append(summary, body);
+  host.append(library);
+  presets(body, value, (p) => {
+    write(p, true);
+    remember();
+    render();
+  });
   return { sync, pick };
 }

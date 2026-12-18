@@ -723,6 +723,30 @@ section {
   display: block;
   font-size: 10px;
 }
+.presets input[type='search'] {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.presets button {
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.presetRow {
+  display: flex;
+  gap: 3px;
+  margin: 6px 0;
+}
+.presetRow button:first-child {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.presets small {
+  display: block;
+  margin: 5px 0;
+}
 .setting {
   display: grid;
   grid-template-columns: 66px minmax(40px, 1fr) 54px;
