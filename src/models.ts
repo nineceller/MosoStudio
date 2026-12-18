@@ -1,10 +1,12 @@
-import {closed,curvedPanel} from './surface.js';
+import {closed,curvedPanel} from './surface.ts';
+import type {Generator,ModelId,Params} from './types.ts';
+import type {Vector3} from 'three';
 const {sin,cos,PI}=Math;
-const tint=(T,c,k)=>'#'+new T.Color(c).multiplyScalar(k).getHexString();
-export const models={
+const tint=(T:typeof import('three'),c:string,k:number)=>'#'+new T.Color(c).multiplyScalar(k).getHexString();
+export const models:{[K in ModelId]:Generator<Params[K]>}={
  pine:{title:'山松',tag:'植被',random:true,fields:{height:['树高 / m',6,2,15,.1],width:['冠幅 / m',3.6,1,7,.1],layers:['枝层',6,3,10,1],density:['每层枝数',8,5,12,1],leaf:['针叶','#39846a'],wood:['树皮','#854931']},build({T,p,geom,mesh,material,rng}){
-  const h=p.height,r=p.width/2,bark=material(p.wood,true,true),v=(...a)=>new T.Vector3(...a);
-  function branch(name,a,b,rad){let m=mesh(name,geom.cylinderGeometry(rad*.16,rad,a.distanceTo(b),7),bark);m.position.lerpVectors(a,b,.5);m.quaternion.setFromUnitVectors(v(0,1,0),b.clone().sub(a).normalize());return m}
+  const h=p.height,r=p.width/2,bark=material(p.wood,true,true),v=(...a:[number,number,number])=>new T.Vector3(...a);
+  function branch(name:string,a:Vector3,b:Vector3,rad:number){let m=mesh(name,geom.cylinderGeometry(rad*.16,rad,a.distanceTo(b),7),bark);m.position.lerpVectors(a,b,.5);m.quaternion.setFromUnitVectors(v(0,1,0),b.clone().sub(a).normalize());return m}
   branch('主干',v(0,0,0),v(0,h*.94,0),h*.033);
   for(let i=0;i<7;i++)branch('根须',v(0,h*.078,0),v(h*.075*sin(i*.9),.007*h,h*.075*cos(i*.9)),h*.021);
   const crown=new T.DodecahedronGeometry(1);
@@ -22,7 +24,7 @@ export const models={
  rock:{title:'玄岩',tag:'地貌',random:true,fields:{width:['横向 / m',2,.3,6,.1],height:['高度 / m',1.36,.2,4,.02],rough:['破碎度',.44,0,1,.01],detail:['细分',1,0,4,1],tone:['岩色','#78818c']},build({T,p,mesh,material,rng}){
   const g=new T.IcosahedronGeometry(1,p.detail),a=g.attributes.position,f=rng()*6;
   for(let i=0;i<a.count;i++){let x=a.getX(i),y=a.getY(i),z=a.getZ(i),k=1+p.rough*(.17*sin(5*x+f)*cos(6*z)+.12*sin(7*y+z+f));a.setXYZ(i,x*k+.16*y,Math.max(-.53,Math.min(y*k,.8+.19*x)),z*k)}
-  g.computeBoundingBox();let size=g.boundingBox.getSize(new T.Vector3());g.scale(p.width/size.x,p.height/size.y,p.width*.83/size.z);g.computeVertexNormals();g.clearGroups();
+  g.computeBoundingBox();let size=g.boundingBox!.getSize(new T.Vector3());g.scale(p.width/size.x,p.height/size.y,p.width*.83/size.z);g.computeVertexNormals();g.clearGroups();
   const mats=[.48,.68,.88,1.12,1.35].map(k=>material(tint(T,p.tone,k),true));for(let i=0;i<a.count;i+=3)g.addGroup(i,3,Math.min(4,Math.max(0,Math.floor(2.5+2*g.attributes.normal.getY(i)))));mesh('岩体',g,mats)
  }},
  feather:{title:'风翎',tag:'有机曲面',fields:{length:['长度 / m',.86,.25,2,.01],width:['羽幅 / m',.24,.06,.46,.01],curve:['弯曲',.19,-.5,.5,.01],twist:['扭转 / °',22,-80,80,1],color:['羽色','#3564aa'],stripe:['斜纹','#edc68a']},build({T,p,mesh,material,geom}){
