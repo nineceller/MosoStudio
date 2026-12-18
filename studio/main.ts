@@ -1,4 +1,5 @@
 import { materialEditor } from './material-editor.ts';
+import { rendering } from './rendering.ts';
 import { lighting } from './lighting.ts';
 import { createThumbnail } from './thumbnail.ts';
 import { bindFiles } from './files.ts';
@@ -24,6 +25,7 @@ let asset: Instance,
   size: T.Vector3,
   center: T.Vector3,
   wire = false;
+const render = rendering(view, draw);
 function draw() {
   if (!asset || !renderer) return;
   const old = new Map<T.Mesh, T.Material | T.Material[]>();
@@ -34,12 +36,14 @@ function draw() {
         o.material = lines;
       }
     });
+  let calls = 0;
   try {
-    renderer.render(scene, camera);
+    if (render) calls = render(asset.root, wire);
+    else renderer.render(scene, camera);
   } finally {
     for (const [o, m] of old) o.material = m;
   }
-  $('info').textContent = `${stats}\u3000·\u3000${renderer.info.render.calls} 次绘制`;
+  $('info').textContent = `${stats}\u3000·\u3000${calls} 次主绘制`;
 }
 let stats = '',
   part = '',

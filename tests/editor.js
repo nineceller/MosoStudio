@@ -1,3 +1,6 @@
+import * as T from 'three';
+import { rig } from '../studio/lighting.ts';
+import { frameShadow } from '../studio/rendering.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
@@ -9,6 +12,16 @@ assert.throws(() =>
   ),
 );
 import { createHistory } from '../studio/history.ts';
+const rigTest = rig(new T.Scene());
+for (const preset of ['摄影棚', '户外', '阴天']) {
+  rigTest.load(preset);
+  for (const span of [0.001, 1, 5000]) {
+    const c = new T.Vector3(13, 2, -1);
+    frameShadow(rigTest.sun, c, span);
+    assert.ok(Math.abs(rigTest.sun.position.distanceTo(c) - 2 * span) < 1e-8);
+    assert.ok(rigTest.sun.shadow.camera.projectionMatrix.elements.every(Number.isFinite));
+  }
+}
 const h = createHistory(2);
 for (const v of ['A', 'B', 'C', 'D']) h.record(v);
 assert.throws(() =>
@@ -127,6 +140,66 @@ try {
   assert.equal(q('[data-field="light-1-temp"]').value, '6600');
   assert.equal(q('#undo').disabled, previous);
   if (errors.length) throw errors[0];
+  change('#quality select', '电影');
+  change('[data-field="ao"]', '1.2');
+  change('[data-field="contact"]', '0');
+  click('#wire');
+  click('#grid');
+  assert.equal(q('#quality select').value, '电影');
+  assert.equal(q('[data-field="textureScale"]').value, '4');
+  if (errors.length) throw errors[0];
+  // Exercise the multi-pass orchestration separately from the WebGL-free DOM fallback.
+  const previousWindow = globalThis.window,
+    previousDocument = globalThis.document;
+  try {
+    globalThis.window = w;
+    globalThis.Option = w.Option;
+    globalThis.document = w.document;
+    const { rendering } = await import('../studio/rendering.ts');
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(),
+      lights = rig(scene),
+      root = new T.Group();
+    scene.add(root);
+    root.add(new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()));
+    const passes = [];
+    let target = null;
+    const renderer = {
+      shadowMap: {},
+      extensions: { has: () => false },
+      domElement: { width: 2000, height: 1000 },
+      info: { render: { calls: 1 } },
+      setRenderTarget(t) {
+        target = t;
+      },
+      render(s, c) {
+        passes.push([target?.width, c.layers.mask, !!s.overrideMaterial]);
+      },
+    };
+    const run = rendering({ renderer, scene, camera, lights }, () => {});
+    run(root, false);
+    assert.deepEqual(passes, [
+      [256, 8, true],
+      [1280, 8, true],
+      [undefined, 1, false],
+      [undefined, 1, false],
+    ]);
+    passes.length = 0;
+    run(root, true);
+    assert.equal(passes.length, 1);
+    assert.equal(renderer.shadowMap.enabled, false);
+    renderer.render = () => {
+      throw Error('capture');
+    };
+    assert.throws(() => run(root, false), /capture/);
+    assert.equal(target, null);
+    assert.equal(scene.overrideMaterial, null);
+    assert.equal(renderer.shadowMap.enabled, true);
+  } finally {
+    delete globalThis.Option;
+    globalThis.window = previousWindow;
+    globalThis.document = previousDocument;
+  }
   console.log('Offline editor DOM, history, storage, assembly and selection OK');
 } finally {
   w.close();

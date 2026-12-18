@@ -1,4 +1,5 @@
 interface Elements {
+  quality: HTMLDivElement;
   lighting: HTMLDivElement;
   materials: HTMLDivElement;
   load: HTMLElementTagNameMap['button'];

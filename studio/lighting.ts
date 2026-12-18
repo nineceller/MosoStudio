@@ -51,6 +51,7 @@ export function rig(scene: T.Scene) {
           T.MathUtils.degToRad(90 - s.pitch),
           T.MathUtils.degToRad(s.yaw),
         );
+        if (light === sun) sun.userData.direction = sun.position.clone();
         if (light === sky) sky.groundColor.set(0xe2c6b0).multiply(light.color);
       }
       update();

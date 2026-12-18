@@ -35,8 +35,12 @@ export function createThumbnail(
       c.width = c.height = 96;
       const side = Math.min(canvas.width, canvas.height);
       if (!side) return;
+      const tone = renderer.toneMapping,
+        exposure = renderer.toneMappingExposure;
       const vp = renderer.getViewport(new T.Vector4());
       try {
+        renderer.toneMapping = T.NeutralToneMapping;
+        renderer.toneMappingExposure = 1;
         renderer.setViewport(
           0,
           0,
@@ -46,6 +50,8 @@ export function createThumbnail(
         renderer.render(preview, cam);
         c.getContext('2d')!.drawImage(canvas, 0, canvas.height - side, side, side, 0, 0, 96, 96);
       } finally {
+        renderer.toneMapping = tone;
+        renderer.toneMappingExposure = exposure;
         renderer.setViewport(vp);
         draw();
       }
