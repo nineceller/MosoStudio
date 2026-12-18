@@ -19,7 +19,11 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
   const r = await importGLB(binary, f);
   assert.equal(r.params.parts[0].points.length, 108);
   assert.equal(r.params.parts[0].color, '#556677');
-  for (const data of [r, f.recipe('basics'), f.combine([r, r])]) {
+  const painted = {
+    ...r,
+    materials: { surface: { metalness: 0.85, roughness: 0.32, color: '#a96435' } },
+  };
+  for (const data of [r, f.recipe('basics'), f.combine([r, r]), painted, f.combine([painted, r])]) {
     const a = f.build(data);
     const bytes = await exporter.parseAsync(a.root, { binary: true });
     assert.deepEqual(await importGLB(bytes, f), data);

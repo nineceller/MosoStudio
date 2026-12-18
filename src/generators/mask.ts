@@ -11,7 +11,7 @@ export const mask: Generator<Params['mask']> = {
     wood: ['漆色', '#af4935'],
     trim: ['镶边', '#e1ae59'],
   },
-  build({ T, p, mesh, material }) {
+  build({ T, p, mesh, surface }) {
     const shape = [
       [0, 0.77],
       [0.23, 0.72],
@@ -33,8 +33,11 @@ export const mask: Generator<Params['mask']> = {
       }),
     );
     const g = curvedPanel(T, shape, holes, p.depth, p.bend);
-    mesh('弧面木壳', g, [material(p.wood, false, true), material('#54261f')]);
-    const gold = material(p.trim, true);
+    mesh('弧面木壳', g, [
+      surface('shell', { color: p.wood, grain: true }),
+      surface('edge', { color: '#54261f' }),
+    ]);
+    const gold = surface('trim', { color: p.trim, flatShading: true });
     for (const i of [-1, 1])
       for (const y of [0.235, 0.555])
         mesh(

@@ -1,5 +1,5 @@
 import type { Generator, Params } from '../types.ts';
-import { tint } from './tint.ts';
+
 const { sin, cos } = Math;
 export const rock: Generator<Params['rock']> = {
   title: '玄岩',
@@ -12,7 +12,7 @@ export const rock: Generator<Params['rock']> = {
     detail: ['细分', 1, 0, 4, 1],
     tone: ['岩色', '#78818c'],
   },
-  build({ T, p, mesh, material, rng }) {
+  build({ T, p, mesh, surface, rng }) {
     const g = new T.IcosahedronGeometry(1, p.detail),
       a = g.attributes.position,
       f = rng() * 6;
@@ -28,7 +28,9 @@ export const rock: Generator<Params['rock']> = {
     g.scale(p.width / size.x, p.height / size.y, (p.width * 0.83) / size.z);
     g.computeVertexNormals();
     g.clearGroups();
-    const mats = [0.48, 0.68, 0.88, 1.12, 1.35].map((k) => material(tint(T, p.tone, k), true));
+    const mats = [0.48, 0.68, 0.88, 1.12, 1.35].map((k) =>
+      surface('stone', { color: p.tone, flatShading: true }, k),
+    );
     for (let i = 0; i < a.count; i += 3)
       g.addGroup(i, 3, Math.min(4, Math.max(0, Math.floor(2.5 + 2 * g.attributes.normal.getY(i)))));
     mesh('岩体', g, mats);

@@ -14,7 +14,7 @@
     "format": "prettier --write . studio/shell.in",
     "format:check": "prettier --check . studio/shell.in",
     "lint": "eslint . --max-warnings 0",
-    "verify": "npm run format:check && npm run lint && npm run build && npm test && node tests/sdk.js && node tests/editor.js"
+    "verify": "npm run format:check && npm run lint && npm run build && npm test && node tests/materials.js && node tests/sdk.js && node tests/editor.js"
   },
   "dependencies": {
     "three": "0.180.0"

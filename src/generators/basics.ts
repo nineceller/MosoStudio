@@ -7,9 +7,9 @@ export const basics: Generator<Params['basics']> = {
     radius: ['圆角比例', 0.13, 0.02, 0.35, 0.01],
     tone: ['颜色', '#bc7844'],
   },
-  build({ T, p, geom, mesh, material }) {
+  build({ T, p, geom, mesh, surface }) {
     const s = p.size,
-      m = material(p.tone);
+      m = surface('body', { color: p.tone });
     mesh('柔角方块', geom.roundedBoxGeometry(s, s, s, p.radius * s), m, -1.28 * s);
     mesh('圆柱', geom.cylinderGeometry(0.38 * s, 0.48 * s, s), m);
     mesh(

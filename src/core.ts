@@ -24,7 +24,8 @@ type Definition = {
   fields: Record<string, Field>;
   build(ctx: BuildContext<Params[ModelId]>): void;
 };
-type Resource = Three.MeshStandardMaterial | Three.DataTexture;
+import { createMaterials } from './materials/index.ts';
+import { overrides } from './materials/schema.ts';
 function record(x: unknown): x is Record<string, unknown> {
   return !!x && typeof x === 'object' && !Array.isArray(x);
 }
@@ -32,7 +33,7 @@ export { createMoso as createForge };
 export function createMoso(T: typeof Three) {
   const geom = createGeom(T),
     registry = new Map<string, Definition>(),
-    pool = new Map<string, { obj: Resource; n: number }>();
+    materials = createMaterials(T);
   function register(id: string, def: Definition) {
     if (registry.has(id) || !def.build) throw Error('生成器冲突或缺失');
     registry.set(id, def);
@@ -161,6 +162,7 @@ export function createMoso(T: typeof Three) {
     if (!record(raw)) throw Error('无效配方');
     let input = raw;
     if (input.generator === 'assembly') {
+      if (input.materials !== undefined) throw Error('组合材质应写入成员配方');
       const d = parseAssembly(input.items, input.transforms);
       for (const k of ['format', 'version', 'unit', 'up', 'front'] as const)
         if (input[k] !== d[k]) throw Error('组合字段无效');
@@ -174,6 +176,7 @@ export function createMoso(T: typeof Three) {
       if (k !== 'params' && input[k] !== r[k]) throw Error('不支持的资产字段：' + k);
     if (!input.params || Object.keys(input.params).length !== Object.keys(r.params).length)
       throw Error('配方不完整');
+    if (input.materials !== undefined) r.materials = overrides(r.generator, input.materials);
     if (input.transforms !== undefined) {
       const t = input.transforms;
       if (!t || typeof t !== 'object' || Array.isArray(t)) throw Error('部件变换格式错误');
@@ -197,49 +200,10 @@ export function createMoso(T: typeof Three) {
     const data = validate(input),
       root = new T.Group(),
       owned = new Set<Three.BufferGeometry>(),
-      held = new Set<string>();
+      scope = materials.scope(data.generator === 'assembly' ? {} : data.materials),
+      { material, surface } = scope;
     root.name = data.generator;
     root.userData.recipe = data;
-    function share<R extends Resource>(k: string, fn: () => R): R {
-      let rec = pool.get(k);
-      if (!rec) {
-        rec = { obj: fn(), n: 0 };
-        pool.set(k, rec);
-      }
-      if (!held.has(k)) {
-        held.add(k);
-        rec.n++;
-      }
-      return rec.obj as R;
-    }
-    function material(color: string, flat = false, grain = false) {
-      const map = grain
-        ? share('grain', () => {
-            const rng = createRNG(909),
-              a = new Uint8Array(64 * 64 * 4);
-            for (let i = 0; i < 4096; i++) {
-              const n =
-                214 + 20 * rng() + 17 * Math.sin((i % 64) * 0.9 + Math.sin((i / 64) * 0.098) * 2);
-              a.set([n, n, n, 255], i * 4);
-            }
-            const tex = new T.DataTexture(a, 64, 64);
-            tex.wrapS = tex.wrapT = T.RepeatWrapping;
-            tex.needsUpdate = true;
-            return tex;
-          })
-        : null;
-      return share(
-        [color, flat, grain].join('/'),
-        () =>
-          new T.MeshStandardMaterial({
-            color,
-            flatShading: flat,
-            roughness: 0.8,
-            map,
-            side: T.DoubleSide,
-          }),
-      );
-    }
     function mesh(
       name: string,
       g: Three.BufferGeometry,
@@ -263,13 +227,7 @@ export function createMoso(T: typeof Three) {
       root.removeFromParent();
       for (const a of members) a.dispose();
       for (const g of owned) g.dispose();
-      for (const key of held) {
-        const e = pool.get(key)!;
-        if (!--e.n) {
-          e.obj.dispose();
-          pool.delete(key);
-        }
-      }
+      scope.dispose();
     }
     try {
       if (data.generator === 'assembly') {
@@ -289,12 +247,12 @@ export function createMoso(T: typeof Three) {
           const g = new T.BufferGeometry();
           g.setAttribute('position', new T.Float32BufferAttribute(points, 3));
           g.computeVertexNormals();
-          mesh('静态网格', g, material(color, true));
+          mesh('静态网格', g, surface('surface', { color, flatShading: true }));
         }
       } else
         registry
           .get(data.generator)!
-          .build({ T, geom, material, mesh, rng: createRNG(data.seed), p: data.params });
+          .build({ T, geom, material, surface, mesh, rng: createRNG(data.seed), p: data.params });
       const box = new T.Box3().setFromObject(root, true),
         c = box.getCenter(new T.Vector3());
       if (box.isEmpty()) throw Error('空资产');
@@ -334,5 +292,15 @@ export function createMoso(T: typeof Three) {
       throw e;
     }
   }
-  return { register, registry, geom, recipe, combine, validate, build, resources: () => pool.size };
+  return {
+    register,
+    registry,
+    geom,
+    recipe,
+    combine,
+    validate,
+    build,
+    materials: materials.api,
+    resources: materials.resources,
+  };
 }

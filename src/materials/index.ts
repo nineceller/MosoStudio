@@ -1,0 +1,105 @@
+import type * as Three from 'three';
+import { tint } from './tint.ts';
+import { createRNG } from '../rng.ts';
+import { defaults, patch, slots, type MaterialPatch } from './schema.ts';
+
+function grainTexture(T: typeof Three) {
+  const rng = createRNG(909),
+    a = new Uint8Array(64 * 64 * 4);
+  for (let i = 0; i < 4096; i++) {
+    const n = 214 + 20 * rng() + 17 * Math.sin((i % 64) * 0.9 + Math.sin((i / 64) * 0.098) * 2);
+    a.set([n, n, n, 255], i * 4);
+  }
+  const tex = new T.DataTexture(a, 64, 64);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createMaterials(T: typeof Three) {
+  const definitions = new Map<string, Readonly<MaterialPatch>>();
+  const pool = new Map<
+    string,
+    { material: Three.MeshStandardMaterial; users: number; usesGrain: boolean }
+  >();
+  let grain: Three.DataTexture | undefined,
+    grainUsers = 0;
+  function register(id: string, value: MaterialPatch) {
+    if (typeof id !== 'string' || !/^[a-z][\w.-]{0,63}$/i.test(id) || definitions.has(id))
+      throw Error('材质标识无效或重复');
+    definitions.set(id, Object.freeze(patch(value)));
+  }
+  // Return a detached snapshot so exported recipes never depend on this registry.
+  function get(id: string) {
+    const entry = definitions.get(id);
+    if (!entry) throw Error('材质未注册：' + id);
+    return { ...entry };
+  }
+  function stats() {
+    return {
+      materials: pool.size,
+      textures: Number(!!grain),
+      references: Array.from(pool.values()).reduce((sum, r) => sum + r.users, 0),
+    };
+  }
+  const api = {
+    register,
+    get,
+    validate: patch,
+    stats,
+    slots: (id: keyof typeof slots) => [...slots[id]],
+  };
+  function scope(overrides: Record<string, MaterialPatch> = {}) {
+    const held = new Set<string>();
+    let released = false;
+    function surface(slot: string, base: MaterialPatch, shade = 1) {
+      if (released) throw Error('材质作用域已释放');
+      const p = { ...defaults, ...patch(base), ...overrides[slot] };
+      if (!Number.isFinite(shade) || shade < 0) throw Error('无效材质亮度');
+      if (shade !== 1) p.color = tint(T, p.color, shade);
+      const key = JSON.stringify(p);
+      let rec = pool.get(key);
+      if (!rec) {
+        const { grain: useGrain, doubleSided, ...params } = p;
+        const transparent = p.opacity < 1;
+        const material = new T.MeshStandardMaterial({
+          ...params,
+          transparent,
+          depthWrite: !transparent,
+          side: doubleSided ? T.DoubleSide : T.FrontSide,
+        });
+        if (useGrain) {
+          material.map = grain ??= grainTexture(T);
+          grainUsers++;
+        }
+        rec = { material, users: 0, usesGrain: useGrain };
+        pool.set(key, rec);
+      }
+      if (!held.has(key)) {
+        held.add(key);
+        rec.users++;
+      }
+      return rec.material;
+    }
+    function material(color: string, flatShading = false, grain = false) {
+      return surface('', { color, flatShading, grain });
+    }
+    function dispose() {
+      if (released) return;
+      released = true;
+      for (const key of held) {
+        const rec = pool.get(key)!;
+        if (--rec.users) continue;
+        pool.delete(key);
+        rec.material.dispose();
+        if (grain && rec.usesGrain && !--grainUsers) {
+          grain.dispose();
+          grain = undefined;
+        }
+      }
+      held.clear();
+    }
+    return { surface, material, dispose };
+  }
+  return { api, scope, resources: () => pool.size + Number(!!grain) };
+}

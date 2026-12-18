@@ -2,6 +2,8 @@ import type * as T from 'three';
 import type { RNG } from './rng.ts';
 
 import type { GeometryTools } from './geom/index.ts';
+import type { MaterialPatch, Slot } from './materials/schema.ts';
+export type { PBR, MaterialPatch, Slot } from './materials/schema.ts';
 export interface Params {
   pine: {
     height: number;
@@ -53,6 +55,7 @@ export type Recipe<K extends keyof Params = keyof Params> = {
     origin: 'bottom-center';
     seed: number;
     params: Params[I];
+    materials?: Partial<Record<Slot<I>, MaterialPatch>>;
   };
 }[K];
 export interface Assembly extends Base {
@@ -80,6 +83,7 @@ export interface BuildContext<P> {
     y?: number,
     z?: number,
   ): T.Mesh;
+  surface(slot: string, base: MaterialPatch, shade?: number): T.MeshStandardMaterial;
   material(color: string, flat?: boolean, grain?: boolean): T.MeshStandardMaterial;
 }
 export type Field = [string, string] | [string, number, number, number, number];

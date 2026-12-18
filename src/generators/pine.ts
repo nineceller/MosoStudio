@@ -1,6 +1,6 @@
 import type { Generator, Params } from '../types.ts';
 import type { Vector3 } from 'three';
-import { tint } from './tint.ts';
+
 const { sin, cos, PI } = Math;
 export const pine: Generator<Params['pine']> = {
   title: '山松',
@@ -14,10 +14,10 @@ export const pine: Generator<Params['pine']> = {
     leaf: ['针叶', '#39846a'],
     wood: ['树皮', '#854931'],
   },
-  build({ T, p, geom, mesh, material, rng }) {
+  build({ T, p, geom, mesh, surface, rng }) {
     const h = p.height,
       r = p.width / 2,
-      bark = material(p.wood, true, true),
+      bark = surface('bark', { color: p.wood, flatShading: true, grain: true }),
       v = (...a: [number, number, number]) => new T.Vector3(...a);
     function branch(name: string, a: Vector3, b: Vector3, rad: number) {
       const m = mesh(name, geom.cylinderGeometry(rad * 0.16, rad, a.distanceTo(b), 7), bark);
@@ -55,7 +55,11 @@ export const pine: Generator<Params['pine']> = {
         const tuft = mesh(
           '针叶簇',
           crown,
-          material(tint(T, p.leaf, 0.52 + t * 0.83 + Math.floor(rand() * 3) * 0.12), true),
+          surface(
+            'needles',
+            { color: p.leaf, flatShading: true },
+            0.52 + t * 0.83 + Math.floor(rand() * 3) * 0.12,
+          ),
           x * 0.58,
           y + dy + h * 0.03,
           z * 0.58,
@@ -68,7 +72,7 @@ export const pine: Generator<Params['pine']> = {
     mesh(
       '树梢',
       new T.ConeGeometry(r * 0.24, h * 0.25, 8),
-      material(tint(T, p.leaf, 1.4), true),
+      surface('needles', { color: p.leaf, flatShading: true }, 1.4),
       0,
       h * 0.875,
       0,

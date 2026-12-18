@@ -1,5 +1,5 @@
 import type { Generator, Params } from '../types.ts';
-import { tint } from './tint.ts';
+
 import { closed } from '../surface.ts';
 const { sin, cos, PI } = Math;
 export const feather: Generator<Params['feather']> = {
@@ -13,7 +13,7 @@ export const feather: Generator<Params['feather']> = {
     color: ['羽色', '#3564aa'],
     stripe: ['斜纹', '#edc68a'],
   },
-  build({ T, p, mesh, material, geom }) {
+  build({ T, p, mesh, surface, geom }) {
     const pts = [],
       idx = [],
       bands = [],
@@ -57,12 +57,16 @@ export const feather: Generator<Params['feather']> = {
     const g = closed(T, pts, idx);
     bands.forEach((m, i) => g.addGroup(6 * i, 6, m));
     g.addGroup(idx.length - 12, 12, 1);
-    mesh(
-      '羽面',
-      g,
-      [p.color, tint(T, p.color, 0.36), p.stripe].map((c) => material(c)),
-    );
+    mesh('羽面', g, [
+      surface('vane', { color: p.color }),
+      surface('vane', { color: p.color }, 0.36),
+      surface('stripe', { color: p.stripe }),
+    ]);
     shaft.unshift(new T.Vector3(0, -p.length * 0.14, 0));
-    mesh('羽轴', geom.tubeGeometry(shaft, 0.006 * p.length, 8), material(p.stripe));
+    mesh(
+      '羽轴',
+      geom.tubeGeometry(shaft, 0.006 * p.length, 8),
+      surface('shaft', { color: p.stripe }),
+    );
   },
 };
