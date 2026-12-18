@@ -103,6 +103,10 @@
           </div>
           <small id="size"></small>
         </div>
+        <details>
+          <summary>灯光 · 展示环境</summary>
+          <div id="lighting"></div>
+        </details>
         <div id="panel">
           <select id="piece" aria-label="选择单个部件"></select
           ><code id="coords"></code>

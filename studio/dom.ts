@@ -1,4 +1,5 @@
 interface Elements {
+  lighting: HTMLDivElement;
   materials: HTMLDivElement;
   load: HTMLElementTagNameMap['button'];
   file: HTMLElementTagNameMap['input'];

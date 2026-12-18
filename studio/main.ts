@@ -1,4 +1,5 @@
 import { materialEditor } from './material-editor.ts';
+import { lighting } from './lighting.ts';
 import { createThumbnail } from './thumbnail.ts';
 import { bindFiles } from './files.ts';
 import * as T from 'three';
@@ -553,3 +554,4 @@ try {
 }
 filter();
 openDoc(forge.recipe('pine'));
+lighting(view.lights, draw);

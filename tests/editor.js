@@ -119,6 +119,14 @@ try {
   assert.equal(q('[data-field="textureScale"]').value, '4');
   assert.equal(q('.presetRow'), null);
   if (errors.length) throw errors[0];
+  const previous = q('#undo').disabled;
+  change('#lighting select', '户外');
+  assert.equal(q('[data-field="light-0-power"]').value, '3.5');
+  change('[data-field="light-1-temp"]', '4000');
+  click('#lighting button');
+  assert.equal(q('[data-field="light-1-temp"]').value, '6600');
+  assert.equal(q('#undo').disabled, previous);
+  if (errors.length) throw errors[0];
   console.log('Offline editor DOM, history, storage, assembly and selection OK');
 } finally {
   w.close();

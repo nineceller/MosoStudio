@@ -1,3 +1,4 @@
+import { rig } from './lighting.ts';
 import * as T from 'three';
 import type { AssetDocument } from './library.ts';
 import type { createViewport } from './viewport.ts';
@@ -7,7 +8,7 @@ export function createThumbnail(
   forge: ReturnType<typeof createMoso>,
   draw: () => void,
 ) {
-  const { canvas, sun, rim, renderer } = view;
+  const { canvas, renderer } = view;
   const thumbs = new Map<string, string>();
   return function thumbnail(d: AssetDocument, img: HTMLImageElement) {
     if (!renderer) return;
@@ -21,12 +22,8 @@ export function createThumbnail(
       model = forge.build(d.recipe);
     try {
       preview.background = new T.Color(0x303b42);
-      preview.add(
-        model.root,
-        sun.clone(),
-        rim.clone(),
-        new T.HemisphereLight(0xffffff, 0xe2c6b0, 1.6),
-      );
+      rig(preview);
+      preview.add(model.root);
       const sphere = new T.Box3().setFromObject(model.root, true).getBoundingSphere(new T.Sphere());
       cam.position
         .set(0.55, 0.34, 1)

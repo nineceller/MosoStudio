@@ -1,3 +1,4 @@
+import { rig } from './lighting.ts';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { $ } from './dom.ts';
@@ -13,11 +14,7 @@ export function createViewport() {
   } catch {
     $('warn').textContent = '预览需要 WebGL 2，请使用支持硬件加速的浏览器。配方与模型仍可导出。';
   }
-  const sun = new T.DirectionalLight(0xffebce, 2.25),
-    rim = new T.DirectionalLight(0xbde6ff, 1.5);
-  sun.position.set(-3, 5, 4);
-  rim.position.set(3, 3, -4);
-  scene.add(sun, rim, new T.HemisphereLight(0xffffff, 0xe2c6b0, 1.6));
+  const lights = rig(scene);
   const lines = new T.MeshBasicMaterial({ wireframe: true, color: 0xacead7 });
-  return { canvas, scene, camera, orbit, renderer, sun, rim, lines };
+  return { canvas, scene, camera, orbit, renderer, lights, lines };
 }
