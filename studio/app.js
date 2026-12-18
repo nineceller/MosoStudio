@@ -41,7 +41,7 @@ function report(err){$('status').textContent=err.name==='QuotaExceededError'?'�
 function openDoc(recipe,record=null,name='',imported=false){
  const data=forge.validate(recipe);
  if(dirty()&&!confirm('放弃当前未保存的修改？取消后可先保存。'))return;
- selected=part='';show(data);base=record;title=record?.name||name||forge.registry.get(data.generator).title;
+ selected=part='';show(data);base=record;if(base)recent.set(base.id,Date.now());title=record?.name||name||forge.registry.get(data.generator).title;
  baseline=imported?'':JSON.stringify(asset.recipe);history.length=future.length=0;committed=null;remember();versions();browse();
 }
 function versions(){
@@ -50,12 +50,51 @@ function versions(){
  el.disabled=el.options.length===1;
 }
 $('versions').onchange=e=>{const v=base?.past.find(x=>String(x.version)===e.target.value);e.target.value='';if(v)try{apply(forge.validate(v.recipe));$('status').textContent='已载入 v'+v.version+'，可撤销，保存后生成新版'}catch(err){report(err)}};
+const thumbs=new Map(),recent=new Map();
+for(const tag of new Set([...forge.registry.values()].map(d=>d.tag)))$('category').add(new Option(tag,tag));
+$('query').oninput=$('category').onchange=$('order').onchange=browse;
+function thumbnail(d,img){
+ if(!renderer)return;
+ if(thumbs.has(d.token)){img.src=thumbs.get(d.token);img.hidden=false;return}
+ const preview=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.001,200000),model=forge.build(d.recipe);
+ try{
+  preview.background=new T.Color(0x303b42);preview.add(model.root,sun.clone(),rim.clone(),new T.HemisphereLight(0xffffff,0xe2c6b0,1.6));
+  const sphere=new T.Box3().setFromObject(model.root,true).getBoundingSphere(new T.Sphere());
+  cam.position.set(.55,.34,1).normalize().multiplyScalar(sphere.radius*3.6).add(sphere.center);cam.lookAt(sphere.center);
+  const c=document.createElement('canvas');c.width=c.height=96;
+  const side=Math.min(canvas.width,canvas.height);if(!side)return;
+  const vp=renderer.getViewport(new T.Vector4());
+  try{renderer.setViewport(0,0,side/renderer.getPixelRatio(),side/renderer.getPixelRatio());renderer.render(preview,cam);
+   c.getContext('2d').drawImage(canvas,0,canvas.height-side,side,side,0,0,96,96);
+  }finally{renderer.setViewport(vp);draw()}
+  img.src=c.toDataURL('image/webp',.82);img.hidden=false;thumbs.set(d.token,img.src);
+  if(thumbs.size>100)thumbs.delete(thumbs.keys().next().value);
+ }finally{model.dispose()}
+}
+function card(d,def){
+ const row=document.createElement('article'),b=document.createElement('button'),text=document.createElement('span'),meta=document.createElement('small'),img=new Image();
+ img.alt='';img.hidden=true;text.textContent=d.name;meta.textContent=def.tag+' · v'+d.version;text.append(meta);b.append(img,text);
+ b.classList.toggle('on',d.id===base?.id);b.title=d.name+' · '+new Date(d.time).toLocaleString();
+ b.onclick=()=>{try{const r=db.read(d.id);openDoc(r.recipe,r)}catch(err){report(err)}};row.append(b);
+ function action(icon,hint,fn){const el=document.createElement('button');el.textContent=icon;el.title=hint;el.setAttribute('aria-label',hint+' '+d.name);el.onclick=()=>{try{fn()}catch(err){report(err)}};row.append(el);return el}
+ action(d.favorite?'★':'☆',d.favorite?'取消收藏':'收藏',()=>{db.favorite(d.id);browse()}).classList.toggle('on',!!d.favorite);
+ action('×','删除',()=>{if(!confirm('删除「'+d.name+'」及全部历史版本？此操作不可撤销。'))return;
+  db.remove(d);if(base?.id===d.id){base=null;baseline='';label();versions()}browse()});
+ requestAnimationFrame(()=>{if(row.isConnected)try{thumbnail(d,img)}catch{img.hidden=true}});return row;
+}
 function browse(){
  const list=$('mine');list.replaceChildren();if(!db){list.textContent='存储不可用，请导出配方';return}
  try{
   const {docs,skipped}=db.list();
-  for(const d of docs){const b=document.createElement('button');b.textContent=d.name+' · v'+d.version;b.classList.toggle('on',d.id===base?.id);b.onclick=()=>{try{const r=db.read(d.id);openDoc(r.recipe,r)}catch(err){report(err)}};list.append(b)}
-  if(!docs.length)list.append('保存后在这里打开资产');if(skipped)list.append('已跳过 '+skipped+' 条损坏记录');
+  const q=$('query').value.trim().toLowerCase(),tag=$('category').value,order=$('order').value;
+  if(order==='name')docs.sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
+  if(order==='recent')docs.sort((a,b)=>(recent.get(b.id)||0)-(recent.get(a.id)||0));
+  for(const d of docs){
+   const def=forge.registry.get(d.recipe.generator);
+   if((tag&&tag!==def.tag)||(order==='star'&&!d.favorite))continue;
+   if([d.name,d.recipe.generator,def.title,def.tag].join(' ').toLowerCase().includes(q))list.append(card(d,def));
+  }
+  if(!list.childElementCount)list.append(docs.length?'没有匹配的资产':'保存后在这里打开资产');if(skipped)list.append('已跳过 '+skipped+' 条损坏记录');
  }catch(err){report(err)}
 }
 function saveDoc(copy=false,rename=false){
