@@ -14,7 +14,7 @@
     "format": "prettier --write . studio/shell.in",
     "format:check": "prettier --check . studio/shell.in",
     "lint": "eslint . --max-warnings 0",
-    "verify": "npm run format:check && npm run lint && npm run build && npm test && node tests/sdk.js"
+    "verify": "npm run format:check && npm run lint && npm run build && npm test && node tests/sdk.js && node tests/editor.js"
   },
   "dependencies": {
     "three": "0.180.0"
@@ -26,6 +26,7 @@
     "esbuild": "0.25.12",
     "eslint": "10.17.0",
     "globals": "16.5.0",
+    "jsdom": "26.1.0",
     "prettier": "3.7.4",
     "three-r170": "npm:three@0.170.0",
     "typescript": "5.9.3",

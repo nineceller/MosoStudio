@@ -1,39 +1,33 @@
+import { createThumbnail } from './thumbnail.ts';
+import { bindFiles } from './files.ts';
 import * as T from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { createMoso } from '../src/index.js';
-const $ = (id) => document.getElementById(id),
-  canvas = document.querySelector('canvas'),
-  forge = createMoso(T),
-  scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(38, 1, 0.001, 200),
-  orbit = new OrbitControls(camera, canvas);
-let renderer,
-  asset,
-  grid,
-  size,
-  center,
-  wire = false,
-  angle = 0;
-try {
-  renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-} catch {
-  $('warn').textContent = '预览需要 WebGL 2，请使用支持硬件加速的浏览器。配方与模型仍可导出。';
-}
-const sun = new T.DirectionalLight(0xffebce, 2.25),
-  rim = new T.DirectionalLight(0xbde6ff, 1.5);
-sun.position.set(-3, 5, 4);
-rim.position.set(3, 3, -4);
-scene.add(sun, rim, new T.HemisphereLight(0xffffff, 0xe2c6b0, 1.6));
-const lines = new T.MeshBasicMaterial({ wireframe: true, color: 0xacead7 });
+
+import { createMoso } from '../src/core.ts';
+import { $ } from './dom.ts';
+import { message } from './dom.ts';
+import { createViewport } from './viewport.ts';
+import { bindCamera } from './camera.ts';
+import { bindTransform } from './transform.ts';
+import { bindSelection } from './selection.ts';
+import { createHistory } from './history.ts';
+import { editor, type Definition } from './inspector.ts';
+import type { Asset, Instance, ModelId } from '../src/types.ts';
+import type { AssetDocument } from './library.ts';
+const view = createViewport(),
+  { canvas, scene, camera, orbit, renderer, lines } = view,
+  forge = createMoso(T);
+let asset: Instance,
+  grid: T.GridHelper,
+  size: T.Vector3,
+  center: T.Vector3,
+  wire = false;
 function draw() {
   if (!asset || !renderer) return;
-  const old = new Map();
+  const old = new Map<T.Mesh, T.Material | T.Material[]>();
   if (wire)
     asset.root.traverse((o) => {
-      if (o.isMesh) {
+      if (o instanceof T.Mesh) {
         old.set(o, o.material);
         o.material = lines;
       }
@@ -53,16 +47,17 @@ function inspect() {
     groups = new Map([['', children]]);
   for (const o of children) {
     if (!groups.has(o.name)) groups.set(o.name, []);
-    groups.get(o.name).push(o);
+    groups.get(o.name)!.push(o);
   }
   if (!groups.has(part)) part = '';
-  const current = groups.get(part);
+  const current = groups.get(part)!;
   let n = 0;
   for (const o of children) {
     o.visible = !part || o.name === part;
     if (o.visible)
       o.traverse((m) => {
-        if (m.isMesh) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
+        if (m instanceof T.Mesh)
+          n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
       });
   }
   $('parts').textContent =
@@ -78,7 +73,7 @@ function inspect() {
     b.textContent = id ? '└ ' + id : '全部部件';
     b.classList.toggle('on', id === part);
     const qty = document.createElement('small');
-    qty.textContent = list.length;
+    qty.textContent = String(list.length);
     b.append(qty);
     b.onclick = () => {
       part = id;
@@ -92,7 +87,7 @@ function inspect() {
 function filter() {
   let n = 0;
   const q = $('search').value.trim().toLowerCase();
-  for (const b of $('items').children) {
+  for (const b of $('items').querySelectorAll('button')) {
     b.hidden = !(b.dataset.id + ' ' + b.textContent).toLowerCase().includes(q);
     if (!b.hidden) n++;
   }
@@ -103,14 +98,15 @@ $('fit').onclick = () => fit();
 $('focus').onclick = () => {
   $('focus').textContent = document.body.classList.toggle('focus') ? '退出专注' : '专注模式';
 };
-const menus = document.querySelectorAll('header details');
-function closeMenus(except) {
+const menus = document.querySelectorAll<HTMLDetailsElement>('header details');
+function closeMenus(except?: Element | null) {
   for (const m of menus) if (m !== except) m.open = false;
 }
 document.addEventListener('click', (e) => {
-  const item = e.target.closest('[data-for]');
+  if (!(e.target instanceof Element)) return;
+  const item = e.target.closest<HTMLElement>('[data-for]');
   closeMenus(item ? null : e.target.closest('header details'));
-  if (item) $(item.dataset.for).click();
+  if (item?.dataset.for) document.getElementById(item.dataset.for)?.click();
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -118,42 +114,18 @@ document.addEventListener('keydown', (e) => {
     if (document.body.classList.contains('focus')) $('focus').click();
   }
 });
-orbit.addEventListener('change', draw);
-function fit(i = angle) {
-  angle = i;
-  camera.far = Math.max(200, (size.length() * 12) / Math.min(1, camera.aspect));
-  camera.near = Math.max(0.00001, Math.min(0.001, size.length() / 1000));
-  camera.updateProjectionMatrix();
-  const dir = new T.Vector3(
-    ...[
-      [0.55, 0.34, 1],
-      [0, 0, 1],
-      [1, 0, 0],
-      [0, 1, 0.00001],
-    ][i],
-  );
-  orbit.target.copy(center);
-  camera.position
-    .copy(center)
-    .addScaledVector(dir.normalize(), (size.length() * 1.74) / Math.min(1, camera.aspect));
-  orbit.update();
-  draw();
-}
-new ResizeObserver(() => {
-  if (!canvas.clientWidth || !canvas.clientHeight) return;
-  camera.aspect = canvas.clientWidth / canvas.clientHeight;
-  camera.updateProjectionMatrix();
-  renderer?.setSize(canvas.clientWidth, canvas.clientHeight, false);
-  if (asset) fit();
-}).observe(canvas);
+const fit = bindCamera(
+  view,
+  () => ({ size, center }),
+  () => !!asset,
+  draw,
+);
 import { library } from './library.ts';
-const history = [],
-  future = [];
-let committed,
-  base = null,
+const timeline = createHistory();
+let base: AssetDocument | null = null,
   baseline = '',
   title = '',
-  db;
+  db: ReturnType<typeof library> | undefined;
 function dirty() {
   return !!asset && JSON.stringify(asset.recipe) !== baseline;
 }
@@ -163,11 +135,17 @@ function label() {
   $('identity').textContent = text;
   document.title = text + ' — Moso Studio';
 }
-function report(err) {
+function report(err: unknown) {
+  if (!(err instanceof Error)) return void ($('status').textContent = String(err));
   $('status').textContent =
-    err.name === 'QuotaExceededError' ? '空间不足，未保存。请导出配方备份。' : err.message;
+    err.name === 'QuotaExceededError' ? '空间不足，未保存。请导出配方备份。' : message(err);
 }
-function openDoc(recipe, record = null, name = '', imported = false) {
+function openDoc(
+  recipe: unknown,
+  record: AssetDocument | null = null,
+  name = '',
+  imported = false,
+) {
   const data = forge.validate(recipe);
   if (dirty() && !confirm('放弃当前未保存的修改？取消后可先保存。')) return;
   selected = part = '';
@@ -176,8 +154,7 @@ function openDoc(recipe, record = null, name = '', imported = false) {
   if (base) recent.set(base.id, Date.now());
   title = record?.name || name || definition(data.generator).title;
   baseline = imported ? '' : JSON.stringify(asset.recipe);
-  history.length = future.length = 0;
-  committed = null;
+  timeline.reset();
   remember();
   versions();
   browse();
@@ -191,9 +168,9 @@ function versions() {
     );
   el.disabled = el.options.length === 1;
 }
-$('versions').onchange = (e) => {
-  const v = base?.past.find((x) => String(x.version) === e.target.value);
-  e.target.value = '';
+$('versions').onchange = () => {
+  const v = base?.past.find((x) => String(x.version) === $('versions').value);
+  $('versions').value = '';
   if (v)
     try {
       apply(forge.validate(v.recipe));
@@ -202,68 +179,23 @@ $('versions').onchange = (e) => {
       report(err);
     }
 };
-import { importGLB } from './glb.ts';
+
 $('category').add(new Option('外部', '外部'));
-function definition(id) {
+function definition(id: string): Definition {
   return id === 'staticMesh'
     ? { title: '静态网格', tag: '外部', fields: {} }
     : id === 'assembly'
       ? { title: '组合模型', tag: '组合', fields: {} }
-      : forge.registry.get(id);
+      : forge.registry.get(id)!;
 }
 $('category').add(new Option('组合', '组合'));
-const thumbs = new Map(),
-  recent = new Map();
+const recent = new Map<string, number>();
 for (const tag of new Set([...forge.registry.values()].map((d) => d.tag)))
   $('category').add(new Option(tag, tag));
 $('query').oninput = $('category').onchange = $('order').onchange = browse;
-function thumbnail(d, img) {
-  if (!renderer) return;
-  if (thumbs.has(d.token)) {
-    img.src = thumbs.get(d.token);
-    img.hidden = false;
-    return;
-  }
-  const preview = new T.Scene(),
-    cam = new T.PerspectiveCamera(35, 1, 0.001, 200000),
-    model = forge.build(d.recipe);
-  try {
-    preview.background = new T.Color(0x303b42);
-    preview.add(
-      model.root,
-      sun.clone(),
-      rim.clone(),
-      new T.HemisphereLight(0xffffff, 0xe2c6b0, 1.6),
-    );
-    const sphere = new T.Box3().setFromObject(model.root, true).getBoundingSphere(new T.Sphere());
-    cam.position
-      .set(0.55, 0.34, 1)
-      .normalize()
-      .multiplyScalar(sphere.radius * 3.6)
-      .add(sphere.center);
-    cam.lookAt(sphere.center);
-    const c = document.createElement('canvas');
-    c.width = c.height = 96;
-    const side = Math.min(canvas.width, canvas.height);
-    if (!side) return;
-    const vp = renderer.getViewport(new T.Vector4());
-    try {
-      renderer.setViewport(0, 0, side / renderer.getPixelRatio(), side / renderer.getPixelRatio());
-      renderer.render(preview, cam);
-      c.getContext('2d').drawImage(canvas, 0, canvas.height - side, side, side, 0, 0, 96, 96);
-    } finally {
-      renderer.setViewport(vp);
-      draw();
-    }
-    img.src = c.toDataURL('image/webp', 0.82);
-    img.hidden = false;
-    thumbs.set(d.token, img.src);
-    if (thumbs.size > 100) thumbs.delete(thumbs.keys().next().value);
-  } finally {
-    model.dispose();
-  }
-}
-function card(d, def) {
+const thumbnail = createThumbnail(view, forge, draw);
+function card(d: AssetDocument, def: Definition) {
+  const store = db!;
   const row = document.createElement('article'),
     b = document.createElement('button'),
     text = document.createElement('span'),
@@ -279,14 +211,14 @@ function card(d, def) {
   b.title = d.name + ' · ' + new Date(d.time).toLocaleString();
   b.onclick = () => {
     try {
-      const r = db.read(d.id);
+      const r = store.read(d.id);
       openDoc(r.recipe, r);
     } catch (err) {
       report(err);
     }
   };
   row.append(b);
-  function action(icon, hint, fn) {
+  function action(icon: string, hint: string, fn: () => void) {
     const el = document.createElement('button');
     el.textContent = icon;
     el.title = hint;
@@ -304,20 +236,25 @@ function card(d, def) {
   if (d.recipe.generator !== 'assembly')
     action('+', '添加到当前组合', () => {
       const r = asset.recipe,
-        items = r.items ?? [r],
-        next = forge.combine([...items, db.read(d.id).recipe], r.items ? r.transforms : undefined);
-      if (r.items) apply(next);
+        items = r.generator === 'assembly' ? r.items : [r],
+        member = store.read(d.id).recipe;
+      if (member.generator === 'assembly') throw Error('禁止嵌套组合');
+      const next = forge.combine(
+        [...items, member],
+        r.generator === 'assembly' ? r.transforms : undefined,
+      );
+      if (r.generator === 'assembly') apply(next);
       else {
         openDoc(next, null, '新组合', true);
       }
     });
   action(d.favorite ? '★' : '☆', d.favorite ? '取消收藏' : '收藏', () => {
-    db.favorite(d.id);
+    store.favorite(d.id);
     browse();
   }).classList.toggle('on', !!d.favorite);
   action('×', '删除', () => {
     if (!confirm('删除「' + d.name + '」及全部历史版本？此操作不可撤销。')) return;
-    db.remove(d);
+    store.remove(d);
     if (base?.id === d.id) {
       base = null;
       baseline = '';
@@ -397,30 +334,24 @@ document.addEventListener('keydown', (e) => {
 });
 function remember() {
   label();
-  let s = JSON.stringify(asset.recipe);
-  if (s !== committed) {
-    if (committed) history.push(committed);
-    if (history.length > 80) history.shift();
-    future.length = 0;
-    committed = s;
-  }
-  $('undo').disabled = !history.length;
-  $('redo').disabled = !future.length;
+  timeline.record(JSON.stringify(asset.recipe));
+  $('undo').disabled = !timeline.canUndo;
+  $('redo').disabled = !timeline.canRedo;
 }
-function show(data, refresh = true) {
-  let next = forge.build(data);
+function show(data: Asset, refresh = true) {
+  const next = forge.build(data);
   tool.detach();
   asset?.dispose();
   asset = next;
   scene.add(asset.root);
   label();
-  let box = new T.Box3().setFromObject(asset.root, true);
+  const box = new T.Box3().setFromObject(asset.root, true);
   size = box.getSize(new T.Vector3());
   center = box.getCenter(new T.Vector3());
   let faces = 0,
     meshes = 0;
   asset.root.traverse((o) => {
-    if (o.isMesh) {
+    if (o instanceof T.Mesh) {
       meshes++;
       faces += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
     }
@@ -449,76 +380,32 @@ function show(data, refresh = true) {
   $('status').textContent = renderer ? '本地编辑 · 就绪' : '无 WebGL 预览';
   inspect();
   if (refresh) {
-    editor(data);
+    editor(
+      data,
+      definition(data.generator),
+      () => asset.recipe,
+      (v, refresh) => show(forge.validate(v), refresh),
+      apply,
+      remember,
+      fit,
+    );
     fit(0);
   } else draw();
 }
-function apply(data) {
-  show(data);
+function apply(data: unknown) {
+  show(forge.validate(data));
   remember();
 }
-function travel(a, b) {
-  if (!a.length) return;
-  b.push(committed);
-  committed = a.pop();
-  show(JSON.parse(committed));
+function travel(redo: boolean) {
+  timeline.travel(redo, (s) => show(forge.validate(JSON.parse(s))));
   remember();
 }
-$('undo').onclick = () => travel(history, future);
-$('redo').onclick = () => travel(future, history);
-$('reset').onclick = () => apply(forge.recipe(asset.recipe.generator));
-function editor(data) {
-  const id = data.generator,
-    def = definition(id),
-    fields = $('fields');
-  fields.replaceChildren();
-  $('name').textContent = def.title;
-  $('reset').disabled = !forge.registry.has(id);
-  if (id === 'staticMesh')
-    fields.textContent = '外部静态网格 · 保留形状与基础色，可变换部件，不含生成参数。';
-  if (data.items) fields.textContent = '选择成员后用 W / E / R 调整。点资产旁的 + 继续添加。';
-  for (let el of $('items').children) el.classList.toggle('on', el.dataset.id === id);
-  for (let [key, [label, val, min, max, step]] of Object.entries(def.fields)) {
-    const row = document.createElement('label'),
-      isColor = typeof val === 'string';
-    row.innerHTML = `<div class="row">${label}<output></output></div><input type="${isColor ? 'color' : 'range'}">`;
-    let input = row.querySelector('input'),
-      out = row.querySelector('output');
-    if (!isColor) Object.assign(input, { min, max, step });
-    input.value = out.textContent = data.params[key];
-    input.oninput = () => {
-      out.textContent = input.value;
-      let r = asset.recipe;
-      show(
-        { ...r, params: { ...r.params, [key]: isColor ? input.value : Number(input.value) } },
-        false,
-      );
-    };
-    input.onchange = () => {
-      remember();
-      fit();
-    };
-    fields.append(row);
-  }
-  if (def.random) {
-    let row = document.createElement('div');
-    row.className = 'row';
-    row.innerHTML =
-      '<span>种子</span><input type="number" min="0" max="4294967295"><button>换一组</button>';
-    let el = row.querySelector('input');
-    el.value = data.seed;
-    el.onchange = () => {
-      if (!el.checkValidity() || !el.value) {
-        el.value = asset.recipe.seed;
-        return;
-      }
-      apply({ ...asset.recipe, seed: +el.value });
-    };
-    row.lastChild.onclick = () =>
-      apply({ ...asset.recipe, seed: crypto.getRandomValues(new Uint32Array(1))[0] });
-    fields.append(row);
-  }
-}
+$('undo').onclick = () => travel(false);
+$('redo').onclick = () => travel(true);
+$('reset').onclick = () => {
+  const id = asset.recipe.generator;
+  if (id !== 'assembly' && id !== 'staticMesh') apply(forge.recipe(id as ModelId));
+};
 const icons = [
   'M16 2L7 14H11L4 23H28L21 14H25Z M16 23V30',
   'M2 23L9 9L22 6L30 21L23 27H8Z M9 9L18 15L22 6M18 15L23 27',
@@ -526,14 +413,14 @@ const icons = [
   'M3 7L16 3L29 7L26 23L16 30L6 23Z M8 13L14 16L9 17Z M24 13L18 16L23 17Z',
   'M3 9L16 2L29 9V23L16 30L3 23Z M3 9L16 16L29 9M16 16V30',
 ];
-for (let [id, d] of forge.registry) {
-  let b = document.createElement('button');
+for (const [id, d] of forge.registry) {
+  const b = document.createElement('button');
   b.dataset.id = id;
   b.innerHTML = `<svg viewBox="0 0 32 32"><path d="${icons.shift()}"/></svg><div>${d.title}<small>${d.tag}</small></div>`;
-  b.onclick = () => openDoc(forge.recipe(id));
+  b.onclick = () => openDoc(forge.recipe(id as ModelId));
   $('items').append(b);
 }
-Array.from($('views').children)
+Array.from($('views').querySelectorAll('button'))
   .slice(0, 4)
   .forEach((b, i) => (b.onclick = () => fit(i)));
 $('wire').onclick = () => {
@@ -544,52 +431,15 @@ $('grid').onclick = () => {
   grid.visible = $('grid').classList.toggle('on');
   draw();
 };
-function download(name, blob) {
-  const a = document.createElement('a');
-  a.download = name;
-  a.href = URL.createObjectURL(blob);
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-}
-$('json').onclick = () =>
-  download(
-    title + '.moso.json',
-    new Blob([JSON.stringify(asset.recipe, null, 2)], { type: 'application/json' }),
-  );
-$('glb').onclick = async () => {
-  const filename = title + '.glb';
-  let copy = forge.build(asset.recipe);
-  try {
-    const buffer = await new GLTFExporter().parseAsync(copy.root, { binary: true });
-    download(filename, new Blob([buffer], { type: 'model/gltf-binary' }));
-  } catch (e) {
-    $('status').textContent = '导出失败：' + e.message;
-  } finally {
-    copy.dispose();
-  }
-};
-$('load').onclick = () => $('file').click();
-$('file').onchange = async (e) => {
-  let file = e.target.files[0];
-  if (!file) return;
-  try {
-    if (file.size > 32 * 1024 * 1024) throw Error('文件超过 32 MiB');
-    const glb = /\.glb$/i.test(file.name);
-    const r = glb
-      ? await importGLB(await file.arrayBuffer(), forge)
-      : JSON.parse(await file.text());
-    openDoc(r, null, file.name.replace(/\.(?:(?:moso\.|forge\.)?json|glb)$/i, ''), true);
-  } catch (err) {
-    $('status').textContent = '导入失败：' + err.message;
-  } finally {
-    e.target.value = '';
-  }
-};
-let selected = '',
-  press = null;
+bindFiles(
+  forge,
+  () => asset,
+  () => title,
+  openDoc,
+);
+let selected = '';
 const tool = new TransformControls(camera, canvas),
-  boxHelper = new T.BoxHelper(new T.Group(), 0x84ffda),
-  ray = new T.Raycaster();
+  boxHelper = new T.BoxHelper(new T.Group(), 0x84ffda);
 boxHelper.visible = false;
 tool.setSize(0.78);
 scene.add(tool.getHelper(), boxHelper);
@@ -603,16 +453,15 @@ function readout() {
     return;
   }
   boxHelper.setFromObject(o);
-  const fmt = (v, k = 1) =>
-    v
-      .toArray()
+  const fmt = (v: T.Vector3 | T.Euler, k = 1) =>
+    [v.x, v.y, v.z]
       .slice(0, 3)
       .map((x) => (x * k).toFixed(3))
       .join('  ');
   $('coords').textContent =
     `位置 m  ${fmt(o.position)}\n旋转 °  ${fmt(o.rotation, 180 / Math.PI)}\n缩放    ${fmt(o.scale)}`;
 }
-function select(id) {
+function select(id: string) {
   const o = asset.root.children.find((v) => v.visible && v.userData.partId === id);
   selected = o ? id : '';
   $('piece').value = selected;
@@ -624,18 +473,19 @@ function select(id) {
 function options() {
   const el = $('piece');
   el.replaceChildren(new Option('选择部件…', ''));
-  const counts = new Map();
+  const counts = new Map<string, number>();
   for (const o of asset.root.children) {
     if (!o.visible) continue;
-    let n = (counts.get(o.name) || 0) + 1;
+    const n = (counts.get(o.name) || 0) + 1;
     counts.set(o.name, n);
     el.add(new Option(`${o.name} · ${n}`, o.userData.partId));
   }
   select(selected);
 }
-$('piece').onchange = (e) => select(e.target.value);
+$('piece').onchange = () => select($('piece').value);
 $('restorePart').onclick = () => {
   const r = structuredClone(asset.recipe);
+  if (!r.transforms) return;
   delete r.transforms[selected];
   if (!Object.keys(r.transforms).length) delete r.transforms;
   apply(r);
@@ -654,38 +504,17 @@ $('zoomPart').onclick = () => {
   orbit.update();
   draw();
 };
-const modes = [...document.querySelectorAll('[data-mode]')];
-for (const b of modes)
-  b.onclick = () => {
-    if (tool.dragging) return;
-    tool.setMode(b.dataset.mode);
-    for (const m of modes) m.classList.toggle('on', m === b);
-    $('space').disabled = tool.mode === 'scale';
-    $('space').textContent = tool.mode === 'scale' || tool.space === 'local' ? '局部轴' : '世界轴';
-    draw();
-  };
-$('space').onclick = () => {
-  tool.setSpace(tool.space === 'local' ? 'world' : 'local');
-  $('space').textContent = tool.space === 'local' ? '局部轴' : '世界轴';
-  draw();
-};
-$('snap').onclick = () => {
-  const on = $('snap').classList.toggle('on');
-  $('snap').textContent = '吸附：' + (on ? '开' : '关');
-  tool.setTranslationSnap(on ? 0.1 : null);
-  tool.setRotationSnap(on ? Math.PI / 12 : null);
-  tool.setScaleSnap(on ? 0.1 : null);
-};
+bindTransform(tool, draw, select);
+bindSelection(canvas, camera, tool, () => asset.root, select);
 tool.addEventListener('dragging-changed', (e) => {
   orbit.enabled = !e.value;
-  if (e.value) press = null;
 });
 tool.addEventListener('change', draw);
 tool.addEventListener('objectChange', () => {
   const o = tool.object;
   if (!o) return;
   const s = o.scale;
-  for (const k of ['x', 'y', 'z']) s[k] = Math.max(0.001, Math.abs(s[k]));
+  for (const k of ['x', 'y', 'z'] as const) s[k] = Math.max(0.001, Math.abs(s[k]));
   readout();
   draw();
 });
@@ -705,48 +534,9 @@ tool.addEventListener('mouseUp', () => {
     readout();
     draw();
   } catch (e) {
-    show(JSON.parse(committed));
-    $('status').textContent = e.message;
+    show(JSON.parse(timeline.current));
+    $('status').textContent = message(e);
   }
-});
-canvas.addEventListener('pointerdown', (e) => {
-  press = !tool.dragging && e.button === 0 && e.isPrimary ? [e.clientX, e.clientY] : null;
-});
-canvas.addEventListener('pointercancel', () => {
-  press = null;
-  tool.pointerUp(null);
-});
-canvas.addEventListener('pointerup', (e) => {
-  const start = press;
-  press = null;
-  if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 4) return;
-  const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(
-    new T.Vector2(
-      (2 * (e.clientX - r.left)) / r.width - 1,
-      1 - (2 * (e.clientY - r.top)) / r.height,
-    ),
-    camera,
-  );
-  let hit = ray.intersectObjects(
-    asset.root.children.filter((o) => o.visible),
-    true,
-  )[0]?.object;
-  while (hit && hit.parent !== asset.root) hit = hit.parent;
-  select(hit?.userData.partId);
-});
-document.addEventListener('keydown', (e) => {
-  if (
-    e.target.matches('input,select,textarea') ||
-    e.ctrlKey ||
-    e.metaKey ||
-    e.altKey ||
-    tool.dragging
-  )
-    return;
-  if (e.key === 'Escape') select('');
-  else if (e.code === 'KeyF') $('zoomPart').click();
-  else modes[['KeyW', 'KeyE', 'KeyR'].indexOf(e.code)]?.click();
 });
 try {
   db = library(window.localStorage, forge.validate);

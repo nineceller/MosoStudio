@@ -2,7 +2,7 @@
 
 ## TypeScript 迁移
 
-- 新增业务模块使用严格 TypeScript；保留未迁移 JS，按模块转换。禁止用批量 any、关闭严格模式或忽略诊断来通过检查。
+- 新增业务模块使用严格 TypeScript；src/ 与 studio/ 的业务代码已转为 TS，src/index.js 仅为兼容入口，构建脚本与运行时测试可使用 JS。禁止用批量 any、关闭严格模式或忽略诊断来通过检查。
 - 使用 Node 22.18+（或支持原生类型擦除的更高 LTS），源码相对导入写真实扩展名。类型使用 import type。构建前运行 npm run typecheck；提交前运行 npm run verify。
 - 生成核心不依赖编辑器或 DOM。JSON、GLB 和浏览器存储仍须运行时校验。保持离线页、旧配方和 r170/r180 回归兼容。
 

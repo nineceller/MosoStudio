@@ -16,7 +16,7 @@ const sdk = await build({
 fs.mkdirSync(loc('dist'), { recursive: true });
 fs.writeFileSync(loc('dist/moso-core.js'), sdk.outputFiles[0].text);
 const app = await build({
-  entryPoints: [loc('studio/app.js')],
+  entryPoints: [loc('studio/main.ts')],
   bundle: true,
   format: 'iife',
   write: false,
@@ -32,7 +32,9 @@ new Function(code);
 if (/<\/script/i.test(code)) throw Error('Embedded closing tag');
 fs.writeFileSync(
   loc('index.html'),
-  read('studio/shell.in').replace('/*APP*/', () => code),
+  read('studio/shell.in')
+    .replace('/*STYLES*/', () => read('studio/styles.css'))
+    .replace('/*APP*/', () => code),
 );
 const forge = createMoso(T);
 for (const id of forge.registry.keys())
