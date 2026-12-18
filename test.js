@@ -1,8 +1,24 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {library} from './studio/library.js';
 import * as current from 'three';
 import * as legacy from 'three-r170';
 import {createForge} from './src/index.js';
+{
+ const f=createForge(current),rows=new Map();
+ const store={get length(){return rows.size},key:i=>[...rows.keys()][i],getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v)};
+ const db=library(store,f.validate),r=f.recipe('pine');
+ r.transforms={'branch:1:1':[1,0,0,0,0,0,1,1,1,1]};
+ const a=db.save(null,'A',r),b=db.save(null,'B',r);assert.notEqual(a.id,b.id);
+ let d=db.save(a,'A',{...r,seed:20});assert.deepEqual(d.past[0].recipe,r);
+ assert.throws(()=>db.save(a,'stale',r));assert.throws(()=>db.save(b,' ',r));
+ d=db.save(d,'恢复',d.past[0].recipe);assert.equal(d.version,3);
+ for(let i=0;i<12;i++)d=db.save(d,'A',{...r,seed:i});assert.equal(d.past.length,10);
+ assert.deepEqual(library(store,f.validate).read(b.id).recipe,r);
+ store.setItem('moso:assets:1:bad','{');assert.equal(db.list().skipped,1);
+ store.setItem=()=>{throw Error('quota')};assert.throws(()=>db.save(b,'B',{...r,seed:5}),/quota/);assert.deepEqual(db.read(b.id),b);
+ console.log('Offline documents and revisions OK');
+}
 for(const T of [legacy,current]){
  const f=createForge(T);
  for(const [id,d] of f.registry){

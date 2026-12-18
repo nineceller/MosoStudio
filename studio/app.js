@@ -30,16 +30,51 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenus();if(doc
 orbit.addEventListener('change',draw);
 function fit(i=angle){angle=i;const dir=new T.Vector3(...[[.55,.34,1],[0,0,1],[1,0,0],[0,1,.00001]][i]);orbit.target.copy(center);camera.position.copy(center).addScaledVector(dir.normalize(),size.length()*1.74/Math.min(1,camera.aspect));orbit.update();draw()}
 new ResizeObserver(()=>{if(!canvas.clientWidth||!canvas.clientHeight)return;camera.aspect=canvas.clientWidth/canvas.clientHeight;camera.updateProjectionMatrix();renderer?.setSize(canvas.clientWidth,canvas.clientHeight,false);if(asset)fit()}).observe(canvas);
-const history=[],future=[],drafts=new Map();let committed;
-function remember(){let s=JSON.stringify(asset.recipe);if(s!==committed){if(committed)history.push(committed);if(history.length>80)history.shift();future.length=0;committed=s} $('undo').disabled=!history.length;$('redo').disabled=!future.length}
-function show(data,refresh=true){let next=forge.build(data);tool.detach();asset?.dispose();asset=next;scene.add(asset.root);drafts.set(data.generator,asset.recipe);
+import {library} from './library.js';
+const history=[],future=[];let committed,base=null,baseline='',title='',db;
+function dirty(){return !!asset&&JSON.stringify(asset.recipe)!==baseline}
+function label(){
+ const text=title+(base?' · v'+base.version:' · 新建')+(dirty()?' *':'');
+ $('doc').textContent=text;$('identity').textContent=text;document.title=text+' — Moso Studio';
+}
+function report(err){$('status').textContent=err.name==='QuotaExceededError'?'空间不足，未保存。请导出配方备份。':err.message}
+function openDoc(recipe,record=null,name='',imported=false){
+ const data=forge.validate(recipe);
+ if(dirty()&&!confirm('放弃当前未保存的修改？取消后可先保存。'))return;
+ selected=part='';show(data);base=record;title=record?.name||name||forge.registry.get(data.generator).title;
+ baseline=imported?'':JSON.stringify(asset.recipe);history.length=future.length=0;committed=null;remember();versions();browse();
+}
+function versions(){
+ const el=$('versions');el.replaceChildren(new Option('历史版本 · 最近 10 次',''));
+ for(const v of base?.past??[])el.add(new Option('v'+v.version+' · '+new Date(v.time).toLocaleString(),String(v.version)));
+ el.disabled=el.options.length===1;
+}
+$('versions').onchange=e=>{const v=base?.past.find(x=>String(x.version)===e.target.value);e.target.value='';if(v)try{apply(forge.validate(v.recipe));$('status').textContent='已载入 v'+v.version+'，可撤销，保存后生成新版'}catch(err){report(err)}};
+function browse(){
+ const list=$('mine');list.replaceChildren();if(!db){list.textContent='存储不可用，请导出配方';return}
+ try{
+  const {docs,skipped}=db.list();
+  for(const d of docs){const b=document.createElement('button');b.textContent=d.name+' · v'+d.version;b.classList.toggle('on',d.id===base?.id);b.onclick=()=>{try{const r=db.read(d.id);openDoc(r.recipe,r)}catch(err){report(err)}};list.append(b)}
+  if(!docs.length)list.append('保存后在这里打开资产');if(skipped)list.append('已跳过 '+skipped+' 条损坏记录');
+ }catch(err){report(err)}
+}
+function saveDoc(copy=false,rename=false){
+ if(!db)return report(Error('存储不可用，请导出配方'));
+ const name=copy||rename||!base?prompt('资产名称',title+(copy?' 副本':'')):title;if(name===null)return;
+ try{base=db.save(copy?null:base,name,asset.recipe);title=base.name;baseline=JSON.stringify(asset.recipe);remember();versions();browse();$('status').textContent='已保存至本浏览器 · '+title}catch(err){report(err)}
+}
+$('save').onclick=()=>saveDoc();$('saveAs').onclick=()=>saveDoc(true);$('rename').onclick=()=>saveDoc(false,true);
+window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=true}});
+window.addEventListener('storage',browse);
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();if(!tool.dragging)saveDoc(e.shiftKey)}});
+function remember(){label();let s=JSON.stringify(asset.recipe);if(s!==committed){if(committed)history.push(committed);if(history.length>80)history.shift();future.length=0;committed=s} $('undo').disabled=!history.length;$('redo').disabled=!future.length}
+function show(data,refresh=true){let next=forge.build(data);tool.detach();asset?.dispose();asset=next;scene.add(asset.root);label();
  let box=new T.Box3().setFromObject(asset.root,true);size=box.getSize(new T.Vector3());center=box.getCenter(new T.Vector3());let faces=0;asset.root.traverse(o=>{if(o.isMesh)faces+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3});
  if(grid){scene.remove(grid);grid.dispose()}grid=new T.GridHelper(3*size.length(),30,0x81bcac,0x657278);grid.material.transparent=true;grid.material.opacity=.39;grid.visible=$('grid').classList.contains('on');scene.add(grid);
  if(activeId!==data.generator){selected='';part='';activeId=data.generator}
  $('size').textContent=size.toArray().map(x=>x.toFixed(3)).join(' × ')+' m';
  stats=`${asset.root.children.length} 网格 · ${faces.toLocaleString()} 三角面`;
- $('info').textContent=stats;$('doc').textContent=data.generator+'.moso.json';
- $('status').textContent=renderer?'本地编辑 · 就绪':'无 WebGL 预览';inspect();
+ $('info').textContent=stats; $('status').textContent=renderer?'本地编辑 · 就绪':'无 WebGL 预览';inspect();
  if(refresh){editor(data);fit(0)}else draw();
 }
 function apply(data){show(data);remember()}
@@ -55,12 +90,12 @@ function editor(data){const id=data.generator,def=forge.registry.get(id),fields=
  if(def.random){let row=document.createElement('div');row.className='row';row.innerHTML='<span>种子</span><input type="number" min="0" max="4294967295"><button>换一组</button>';let el=row.querySelector('input');el.value=data.seed;el.onchange=()=>{if(!el.checkValidity()||!el.value){el.value=asset.recipe.seed;return}apply({...asset.recipe,seed:+el.value})};row.lastChild.onclick=()=>apply({...asset.recipe,seed:crypto.getRandomValues(new Uint32Array(1))[0]});fields.append(row)}
 }
 const icons=['M16 2L7 14H11L4 23H28L21 14H25Z M16 23V30','M2 23L9 9L22 6L30 21L23 27H8Z M9 9L18 15L22 6M18 15L23 27','M4 29L24 7M9 24Q3 7 27 3Q29 23 9 24Z','M3 7L16 3L29 7L26 23L16 30L6 23Z M8 13L14 16L9 17Z M24 13L18 16L23 17Z','M3 9L16 2L29 9V23L16 30L3 23Z M3 9L16 16L29 9M16 16V30'];
-for(let [id,d] of forge.registry){let b=document.createElement('button');b.dataset.id=id;b.innerHTML=`<svg viewBox="0 0 32 32"><path d="${icons.shift()}"/></svg><div>${d.title}<small>${d.tag}</small></div>`;b.onclick=()=>apply(drafts.get(id)??forge.recipe(id));$('items').append(b)}
+for(let [id,d] of forge.registry){let b=document.createElement('button');b.dataset.id=id;b.innerHTML=`<svg viewBox="0 0 32 32"><path d="${icons.shift()}"/></svg><div>${d.title}<small>${d.tag}</small></div>`;b.onclick=()=>openDoc(forge.recipe(id));$('items').append(b)}
 Array.from($('views').children).slice(0,4).forEach((b,i)=>b.onclick=()=>fit(i));$('wire').onclick=()=>{wire=$('wire').classList.toggle('on');draw()};$('grid').onclick=()=>{grid.visible=$('grid').classList.toggle('on');draw()};
 function download(name,blob){const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-$('save').onclick=()=>download(asset.recipe.generator+'.moso.json',new Blob([JSON.stringify(asset.recipe,null,2)],{type:'application/json'}));
+$('json').onclick=()=>download(title+'.moso.json',new Blob([JSON.stringify(asset.recipe,null,2)],{type:'application/json'}));
 $('glb').onclick=async()=>{let copy=forge.build(asset.recipe);try{const buffer=await new GLTFExporter().parseAsync(copy.root,{binary:true});download(copy.recipe.generator+'.glb',new Blob([buffer],{type:'model/gltf-binary'}))}catch(e){$('status').textContent='导出失败：'+e.message}finally{copy.dispose()}};
-$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;try{if(file.size>1048576)throw Error('配方超过 1 MiB');apply(forge.validate(JSON.parse(await file.text())))}catch(err){$('status').textContent='导入失败：'+err.message}finally{e.target.value=''}};
+$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;try{if(file.size>1048576)throw Error('配方超过 1 MiB');openDoc(JSON.parse(await file.text()),null,file.name.replace(/\.(moso\.|forge\.)?json$/i,''),true)}catch(err){$('status').textContent='导入失败：'+err.message}finally{e.target.value=''}};
 let selected='',press=null;
 const tool=new TransformControls(camera,canvas),boxHelper=new T.BoxHelper(new T.Group(),0x84ffda),ray=new T.Raycaster();
 boxHelper.visible=false;tool.setSize(.78);scene.add(tool.getHelper(),boxHelper);
@@ -105,4 +140,5 @@ canvas.addEventListener('pointerup',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey||tool.dragging)return;
  if(e.key==='Escape')select('');else if(e.code==='KeyF')$('zoomPart').click();else modes[['KeyW','KeyE','KeyR'].indexOf(e.code)]?.click()});
-filter();apply(forge.recipe('pine'));
+try{db=library(window.localStorage,forge.validate)}catch{}
+filter();openDoc(forge.recipe('pine'));
