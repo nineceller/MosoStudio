@@ -1,4 +1,7 @@
 interface Elements {
+  categories: HTMLDivElement;
+  carousel: HTMLDivElement;
+  dock: HTMLDivElement;
   quality: HTMLDivElement;
   lighting: HTMLDivElement;
   materials: HTMLDivElement;

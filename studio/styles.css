@@ -769,6 +769,197 @@ aside:last-child select {
   width: 100%;
   margin: 5px 0;
 }
+.mobile {
+  display: none;
+}
+@media (max-width: 850px), (pointer: coarse) and (max-width: 1024px) {
+  body {
+    overflow: hidden;
+  }
+  body:not(.focus) .mobile {
+    display: flex;
+    flex: none;
+    background: #171f23;
+    gap: 5px;
+    padding: 4px 8px;
+  }
+  .mobile button {
+    flex: 1;
+    min-height: 36px;
+    padding: 4px 7px;
+    border: 1px solid transparent;
+    color: #c0c9ce;
+    background: transparent;
+    font-size: 13px;
+  }
+  .mobile button[aria-pressed='true'] {
+    color: #9ff2d6;
+    background: #24453e;
+    border-color: #438471;
+  }
+  body #carousel {
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    background: #20292e;
+  }
+  #carousel button {
+    flex: 0 0 75px;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 12px;
+  }
+  #carousel img {
+    border-radius: 9px;
+    background: #303b42;
+  }
+  #dock {
+    padding-bottom: max(5px, env(safe-area-inset-bottom));
+  }
+  body main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+  body main > section {
+    min-height: 0;
+    flex: 1;
+    width: 100%;
+  }
+  main > section canvas {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+  }
+  body main > aside:first-child,
+  body main > aside:last-child {
+    display: none;
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 5;
+    max-height: 62%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid #54746c;
+    border-radius: 14px 14px 0 0;
+    padding: 8px 14px 16px;
+    background: #1d252b;
+  }
+  body:not(.focus)[data-drawer='assets'] main > aside:first-child,
+  body:not(.focus):is([data-drawer='params'], [data-drawer='materials'], [data-drawer='light'])
+    main
+    > aside:last-child {
+    display: block;
+  }
+  main > aside:last-child > h3,
+  main > aside:last-child > details,
+  body:not([data-drawer='params']) :is(#meta, #panel) {
+    display: none;
+  }
+  body[data-drawer='light'] main > aside > details:has(#lighting, #quality),
+  body[data-drawer='materials'] main > aside > details:has(#materials),
+  body[data-drawer='params'] main > aside > details:has(#fields, #parts) {
+    display: block;
+  }
+  body:not([data-drawer='browse']) #carousel {
+    display: none;
+  }
+  body:not(.focus):not([data-drawer='params']) .bar {
+    display: none;
+  }
+  body.focus .bar {
+    display: flex;
+  }
+  body.focus .bar > *:not(#focus) {
+    display: none;
+  }
+  body header {
+    height: 39px;
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 0 7px;
+    gap: 4px;
+  }
+  header details,
+  footer,
+  #hint {
+    display: none;
+  }
+  body header button {
+    font-size: 11px;
+    padding: 6px;
+    flex: none;
+  }
+  header strong {
+    width: auto;
+    flex: none;
+    margin-right: auto;
+  }
+  #views {
+    flex-wrap: nowrap;
+    overflow: auto;
+    top: 6px;
+    left: 6px;
+    right: 6px;
+  }
+  #views button {
+    white-space: nowrap;
+    flex: none;
+    padding: 6px 8px;
+  }
+  #items {
+    display: flex;
+    overflow-x: auto;
+  }
+  #items button {
+    flex: none;
+    width: auto;
+  }
+}
+@media (orientation: portrait) and (max-width: 850px),
+  (orientation: portrait) and (pointer: coarse) and (max-width: 1024px) {
+  body:not(.focus):not([data-drawer='browse']) main > aside {
+    position: relative;
+    flex: 0 0 44%;
+    max-height: 44%;
+    order: 2;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) and (max-width: 1024px) {
+  body:not(.focus) .mobile {
+    padding: 2px 6px;
+  }
+  #carousel img {
+    width: 30px;
+    height: 30px;
+  }
+  #carousel button {
+    flex-basis: auto;
+    flex-direction: row;
+    gap: 6px;
+  }
+  body:not(.focus)[data-drawer='browse'] header {
+    display: none;
+  }
+  body main > aside:first-child,
+  body main > aside:last-child {
+    inset: 0 0 0 auto;
+    max-height: 100%;
+    width: 42%;
+    border-radius: 0;
+  }
+  body:not(.focus):not([data-drawer='browse']) main > section {
+    width: 58%;
+  }
+}
 #library input {
   width: 100%;
   padding: 6px;

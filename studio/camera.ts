@@ -24,9 +24,17 @@ export function bindCamera(
       ][i],
     );
     orbit.target.copy(center);
-    camera.position
-      .copy(center)
-      .addScaledVector(dir.normalize(), (size.length() * 1.74) / Math.min(1, camera.aspect));
+    dir.normalize();
+    const rotation = new T.Matrix4().lookAt(dir, new T.Vector3(), camera.up);
+    const extent = (column: number) => {
+      const axis = new T.Vector3().setFromMatrixColumn(rotation, column);
+      return size.x * Math.abs(axis.x) + size.y * Math.abs(axis.y) + size.z * Math.abs(axis.z);
+    };
+    const distance =
+      (Math.max(extent(0) / camera.aspect, extent(1)) * 0.61) /
+        Math.tan(T.MathUtils.degToRad(camera.fov / 2)) +
+      extent(2) * 0.5;
+    camera.position.copy(center).addScaledVector(dir, distance);
     orbit.update();
     draw();
   }

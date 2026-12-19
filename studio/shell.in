@@ -54,6 +54,7 @@
       <span id="doc"></span><button class="push" id="fit">适配模型</button
       ><button id="focus">专注模式</button><span>　Y ↑　+Z 正面</span>
     </div>
+    <div id="categories" class="mobile" aria-label="模板分类"></div>
     <main>
       <aside>
         <h3>我的资产 · 本浏览器</h3>
@@ -132,6 +133,12 @@
         </details>
       </aside>
     </main>
+    <div id="carousel" class="mobile" aria-label="左右滑动切换模型"></div>
+    <div class="mobile" id="dock">
+      <button data-tab="browse">浏览</button><button data-tab="params">参数</button
+      ><button data-tab="materials">材质</button><button data-tab="light">灯光</button
+      ><button data-tab="assets">资产</button>
+    </div>
     <footer>
       <span id="status" role="status">初始化</span><span id="info"></span
       ><small>米制　·　Three.js r180</small>

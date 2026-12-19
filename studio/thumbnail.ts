@@ -10,8 +10,11 @@ export function createThumbnail(
 ) {
   const { canvas, renderer } = view;
   const thumbs = new Map<string, string>();
-  return function thumbnail(d: AssetDocument, img: HTMLImageElement) {
-    if (!renderer) return;
+  return function thumbnail(d: Pick<AssetDocument, 'token' | 'recipe'>, img: HTMLImageElement) {
+    if (!renderer) {
+      img.hidden = true;
+      return;
+    }
     if (thumbs.has(d.token)) {
       img.src = thumbs.get(d.token)!;
       img.hidden = false;

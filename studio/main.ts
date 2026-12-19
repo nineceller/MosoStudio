@@ -1,3 +1,4 @@
+import { mobile } from './mobile.ts';
 import { materialEditor } from './material-editor.ts';
 import { rendering } from './rendering.ts';
 import { lighting } from './lighting.ts';
@@ -354,6 +355,7 @@ function show(data: Asset, refresh = true, painting = false) {
   tool.detach();
   asset?.dispose();
   asset = next;
+  markTemplate(data.generator);
   scene.add(asset.root);
   label();
   const box = new T.Box3().setFromObject(asset.root, true);
@@ -556,6 +558,11 @@ try {
 } catch {
   /* browse() displays the export-only fallback when storage is blocked. */
 }
+const markTemplate = mobile(forge, thumbnail, (id) => openDoc(forge.recipe(id)));
 filter();
-openDoc(forge.recipe('pine'));
+openDoc(
+  window.matchMedia?.('(max-width: 850px), (pointer: coarse) and (max-width: 1024px)').matches
+    ? forge.recipe('man')
+    : forge.recipe('pine'),
+);
 lighting(view.lights, draw);

@@ -148,6 +148,41 @@ try {
   assert.equal(q('#quality select').value, '电影');
   assert.equal(q('[data-field="textureScale"]').value, '4');
   if (errors.length) throw errors[0];
+  const phone = new JSDOM(html, {
+    url: 'https://mobile.test',
+    runScripts: 'dangerously',
+    virtualConsole: log,
+    beforeParse(win) {
+      Object.assign(win, {
+        matchMedia: () => ({ matches: true }),
+        TextDecoder,
+        TextEncoder,
+        structuredClone,
+        ResizeObserver: w.ResizeObserver,
+      });
+      win.HTMLCanvasElement.prototype.getContext = () => null;
+    },
+  });
+  assert.equal(phone.window.document.querySelector('#name').textContent, '成年男性');
+  phone.window.close();
+  const models = () => [...w.document.querySelectorAll('#carousel button')];
+  assert.equal(models().length, 6);
+  click('#carousel [data-model="girl"]');
+  assert.equal(q('#name').textContent, '女孩');
+  click('#categories button:nth-child(2)');
+  assert.equal(models().length, 12);
+  for (const b of models()) {
+    b.click();
+    assert.equal(q('#name').textContent, b.textContent);
+    assert.equal(q('#materials select').options.length, 4);
+  }
+  click('#dock [data-tab="materials"]');
+  assert.equal(w.document.body.dataset.drawer, 'materials');
+  click('#dock [data-tab="browse"]');
+  click('#categories button:last-child');
+  assert.equal(models().length, 23);
+  assert.equal(q('#carousel [aria-pressed="true"]').dataset.model, 'duck');
+  if (errors.length) throw errors[0];
   // Exercise the multi-pass orchestration separately from the WebGL-free DOM fallback.
   const previousWindow = globalThis.window,
     previousDocument = globalThis.document;
