@@ -15,7 +15,14 @@ export interface PBR {
   doubleSided: boolean;
 }
 export type MaterialPatch = Partial<PBR>;
+import { personSlots } from '../generators/people.ts';
 export const slots = {
+  man: personSlots,
+  woman: personSlots,
+  boy: personSlots,
+  girl: personSlots,
+  grandpa: personSlots,
+  grandma: personSlots,
   pine: ['bark', 'needles'],
   rock: ['stone'],
   feather: ['vane', 'stripe', 'shaft'],

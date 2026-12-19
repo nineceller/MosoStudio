@@ -6,6 +6,14 @@ import { $ } from './dom.ts';
 import { presets } from './presets.ts';
 import { control } from './controls.ts';
 const names: Record<string, string> = {
+  skin: '肤色',
+  hair: '头发',
+  coat: '上装',
+  pants: '下装',
+  leather: '皮革',
+  detail: '深色细节',
+  ivory: '浅色细节',
+  accent: '装饰',
   bark: '树皮',
   needles: '针叶',
   stone: '岩面',

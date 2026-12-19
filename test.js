@@ -23,7 +23,14 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
     ...r,
     materials: { surface: { metalness: 0.85, roughness: 0.32, color: '#a96435' } },
   };
-  for (const data of [r, f.recipe('basics'), f.combine([r, r]), painted, f.combine([painted, r])]) {
+  for (const data of [
+    r,
+    f.recipe('basics'),
+    f.combine([f.recipe('grandma'), f.recipe('boy')]),
+    f.combine([r, r]),
+    painted,
+    f.combine([painted, r]),
+  ]) {
     const a = f.build(data);
     const bytes = await exporter.parseAsync(a.root, { binary: true });
     assert.deepEqual(await importGLB(bytes, f), data);
@@ -141,6 +148,27 @@ for (const T of [legacy, current]) {
           assert(m.geometry.index.array.every((v) => v < m.geometry.attributes.position.count));
       }
       q.dispose();
+    }
+    if (['人物', '动物'].includes(d.tag)) {
+      const bounds = new T.Box3().setFromObject(a.root, true);
+      assert(Math.abs(bounds.max.y - r.params.height) < 1e-5);
+      assert.equal(
+        new Set(a.root.children.map((o) => o.userData.partId)).size,
+        a.root.children.length,
+      );
+      assert.equal(a.root.children.filter((o) => o.name === '眼睛').length, 2);
+      assert(
+        a.root.children.every((o) => o.geometry.attributes.normal.array.every(Number.isFinite)),
+      );
+      const colors = f.materials.slots(id);
+      for (const key of colors) {
+        const painted = f.build({ ...r, materials: { [key]: { color: '#123456' } } });
+        assert(
+          painted.root.children.some((o) => o.material.color.getHexString() === '123456'),
+          id + ':' + key,
+        );
+        painted.dispose();
+      }
     }
     if (id === 'mask') {
       const ray = new T.Raycaster(new T.Vector3(0.142, 0.387, 2), new T.Vector3(0, 0, -1));

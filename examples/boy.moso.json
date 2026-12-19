@@ -1,0 +1,19 @@
+{
+  "format": "moso.asset",
+  "version": 1,
+  "generator": "boy",
+  "revision": 1,
+  "unit": "m",
+  "up": "Y",
+  "front": "+Z",
+  "origin": "bottom-center",
+  "seed": 702,
+  "params": {
+    "height": 1.18,
+    "width": 1,
+    "skin": "#ffcb9d",
+    "hair": "#392924",
+    "coat": "#ed8a32",
+    "pants": "#355983"
+  }
+}

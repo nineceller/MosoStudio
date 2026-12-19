@@ -111,7 +111,8 @@ for (const [T, create] of [
 }
 const f = createMoso(current),
   h = createHash('sha256');
-for (const id of f.registry.keys())
+// Freeze the original five-generator corpus to retain the pre-expansion baseline.
+for (const id of ['pine', 'rock', 'feather', 'mask', 'basics'])
   for (const seed of [0, 702, 98765]) {
     const a = f.build(f.recipe(id, {}, seed));
     for (const m of a.root.children)

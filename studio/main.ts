@@ -428,7 +428,7 @@ const icons = [
 for (const [id, d] of forge.registry) {
   const b = document.createElement('button');
   b.dataset.id = id;
-  b.innerHTML = `<svg viewBox="0 0 32 32"><path d="${icons.shift()}"/></svg><div>${d.title}<small>${d.tag}</small></div>`;
+  b.innerHTML = `<svg viewBox="0 0 32 32"><path d="${icons.shift() ?? 'M10 10a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M5 30v-4q0-8 11-8t11 8v4'}"/></svg><div>${d.title}<small>${d.tag}</small></div>`;
   b.onclick = () => openDoc(forge.recipe(id as ModelId));
   $('items').append(b);
 }

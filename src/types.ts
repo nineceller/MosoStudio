@@ -4,7 +4,14 @@ import type { RNG } from './rng.ts';
 import type { GeometryTools } from './geom/index.ts';
 import type { MaterialPatch, Slot } from './materials/schema.ts';
 export type { PBR, MaterialPatch, Slot } from './materials/schema.ts';
+import type { Human } from './generators/people.ts';
 export interface Params {
+  man: Human;
+  woman: Human;
+  boy: Human;
+  girl: Human;
+  grandpa: Human;
+  grandma: Human;
   pine: {
     height: number;
     width: number;
