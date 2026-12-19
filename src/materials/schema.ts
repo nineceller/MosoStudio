@@ -16,7 +16,20 @@ export interface PBR {
 }
 export type MaterialPatch = Partial<PBR>;
 import { personSlots } from '../generators/people.ts';
+import { animalSlots } from '../generators/animals.ts';
 export const slots = {
+  cat: animalSlots,
+  dog: animalSlots,
+  rabbit: animalSlots,
+  horse: animalSlots,
+  cow: animalSlots,
+  sheep: animalSlots,
+  pig: animalSlots,
+  fox: animalSlots,
+  deer: animalSlots,
+  bear: animalSlots,
+  chicken: animalSlots,
+  duck: animalSlots,
   man: personSlots,
   woman: personSlots,
   boy: personSlots,

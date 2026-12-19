@@ -27,6 +27,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
     r,
     f.recipe('basics'),
     f.combine([f.recipe('grandma'), f.recipe('boy')]),
+    f.combine([f.recipe('deer'), f.recipe('duck')]),
     f.combine([r, r]),
     painted,
     f.combine([painted, r]),

@@ -1,0 +1,17 @@
+{
+  "format": "moso.asset",
+  "version": 1,
+  "generator": "duck",
+  "revision": 1,
+  "unit": "m",
+  "up": "Y",
+  "front": "+Z",
+  "origin": "bottom-center",
+  "seed": 702,
+  "params": {
+    "height": 0.37,
+    "width": 1,
+    "coat": "#f3c242",
+    "mark": "#fff1ae"
+  }
+}

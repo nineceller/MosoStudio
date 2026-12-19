@@ -14,6 +14,7 @@ const names: Record<string, string> = {
   detail: '深色细节',
   ivory: '浅色细节',
   accent: '装饰',
+  mark: '花色',
   bark: '树皮',
   needles: '针叶',
   stone: '岩面',
@@ -144,7 +145,12 @@ export function materialEditor(
       for (const slot of slots[item.generator])
         list.add(
           new Option(
-            (r.generator === 'assembly' ? `成员 ${i + 1} · ` : '') + names[slot],
+            (r.generator === 'assembly' ? `成员 ${i + 1} · ` : '') +
+              (item.generator in slots &&
+              slots[item.generator].some((v) => v === 'mark') &&
+              slot === 'coat'
+                ? '主色'
+                : names[slot]),
             `${i}:${slot}`,
           ),
         );

@@ -5,6 +5,7 @@ import { feather } from './generators/feather.ts';
 import { mask } from './generators/mask.ts';
 import { basics } from './generators/basics.ts';
 import { people } from './generators/people.ts';
+import { animals } from './generators/animals.ts';
 export const models: { [K in ModelId]: Generator<Params[K]> } = {
   pine,
   rock,
@@ -12,4 +13,5 @@ export const models: { [K in ModelId]: Generator<Params[K]> } = {
   mask,
   basics,
   ...people,
+  ...animals,
 };

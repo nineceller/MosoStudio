@@ -1,0 +1,17 @@
+{
+  "format": "moso.asset",
+  "version": 1,
+  "generator": "sheep",
+  "revision": 1,
+  "unit": "m",
+  "up": "Y",
+  "front": "+Z",
+  "origin": "bottom-center",
+  "seed": 702,
+  "params": {
+    "height": 0.86,
+    "width": 1,
+    "coat": "#fff1d7",
+    "mark": "#584338"
+  }
+}
